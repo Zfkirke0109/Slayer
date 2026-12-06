@@ -54,5 +54,6 @@ func run_checks() -> void:
     print("Presentation: ",game.driver_line," | ",game.adapter_line," | ",failed," failures")
     game.queue_free()
     await process_frame
-    await process_frame
+    # The threaded audio mix releases active WAV playbacks after the scene is removed.
+    await create_timer(0.45).timeout
     quit(1 if failed else 0)

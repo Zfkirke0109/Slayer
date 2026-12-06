@@ -28,6 +28,8 @@ The native launcher plays the supplied AAC file unchanged. It stores only the se
 
 `godot --headless --path game --script ../tests/combat.gd` exercises combat and a full successful campaign. After importing the project, `godot --path game --rendering-method mobile --script ../tests/presentation.gd` exercises touch movement and combat at the same time, pause, resume, upgrade selection and retry. Use `--rendering-method gl_compatibility` for the same presentation checks on OpenGL.
 
+The 1.0.0 release passed 21 combat checks, including a full three-watch win with ordinary inputs. The presentation checks passed on native Vulkan and on OpenGL ES 3.1 through ANGLE over SwiftShader Vulkan in a desktop offscreen test. The arm64 APK was signature-verified, and its opening AAC resource was compared byte for byte with the original upload. Galaxy S26 Ultra hardware performance has not been measured.
+
 The illustration and synthesizer sources are in `tools/`. Original art and audio effects are checked in, so standalone builds require neither Pillow nor NumPy. The opening voice file is user-supplied. Godot and font notices are in `android/app/src/main/assets/licenses/`.
 
 [Android Vulkan and ANGLE documentation](https://developer.android.com/games/develop/vulkan/overview)
