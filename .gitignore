@@ -1,0 +1,8 @@
+.godot/
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.apk
+android/app/src/main/assets/*.pck
