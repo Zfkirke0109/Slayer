@@ -4,7 +4,8 @@ from functools import lru_cache
 import math, random, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 import numpy as np
-from illustration import forest, raster, knight, scout, group, path, circle
+from illustration import forest, raster, knight, group, path, circle
+from patrol import scout
 from mix import CUE, LENGTH, ROOT, mix
 
 W,H=1280,720
@@ -84,7 +85,8 @@ def campsite(t):
     distant=t<2.46
     im=far_camp.copy() if distant else camp.copy()
     d=ImageDraw.Draw(im)
-    cast=[(1,526,488,.93),(0,692,488,.94),(2,384,535,1.08),(3,885,534,1.19),(0,235,609,1.25),(1,1052,609,1.26),(0,814,665,1.13)]
+    cast=[(4,516,480,.98),(3,707,483,.98),(2,371,541,.91),(8,895,530,1.23),
+          (0,219,605,1.00),(7,1067,623,1.22),(1,800,667,1.05),(6,470,687,1.12)]
     for j,(kind,x,y,size) in enumerate(cast):
         if distant:
             x,y,size=round(382+x*.64),round(137+y*.64),size*.64

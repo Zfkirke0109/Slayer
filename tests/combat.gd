@@ -61,7 +61,7 @@ func _initialize() -> void:
     m.mode=M.Mode.PLAY
     m.queue_index=M.WAVES[0].size()
     m.enemies.clear()
-    ticks(m,50)
+    ticks(m,100)
     check(m.mode==M.Mode.SHOP,"open shop on wave clear")
     check(m.bag.coins==7 and m.earned==7,"quartermaster bounty exactly once")
     check(not m.buy(8) and m.bag.coins==7,"reject unaffordable item")
@@ -99,7 +99,7 @@ func _initialize() -> void:
     m.step(1.0/60,0)
     check(m.hp==5,"ground wave damage")
     m.queue_index=M.WAVES[2].size();m.enemies.clear()
-    ticks(m,50)
+    ticks(m,100)
     check(m.mode==M.Mode.SHOP,"third round opens shop")
     m.leave_shop()
     m.take_upgrade(0)
@@ -220,7 +220,7 @@ func _initialize() -> void:
         check(infinite.arena==number%9 and not infinite.wave.is_empty(),"arena rotation")
         check((infinite.wave.back()==3)==(number%3==2),"captain schedule")
         infinite.queue_index=infinite.wave.size()
-        ticks(infinite,50)
+        ticks(infinite,100)
         var options=infinite.upgrade_choices()
         check(options.size()==3 and options[0]!=options[1] and options[1]!=options[2] and options[2]!=options[0],"unique buffs")
         infinite.leave_shop()
@@ -252,5 +252,85 @@ func _initialize() -> void:
     dash_run.evade()
     ticks(dash_run,11)
     check(ram_target.hp==15,"ram dash deals damage once")
+    var seen:Dictionary={}
+    for number in range(6):
+        var patrol=M.new()
+        patrol.start_stage(number)
+        for role in patrol.wave:
+            var scout=patrol.spawn(role,1)
+            seen[scout.profile]=true
+            check(scout.profile in M.ROSTER[role],"uniform matches role")
+            if role==3: check(scout.profile==(8 if number==2 else 9),"alternating eagles")
+    check(seen.size()==10,"all ten uniforms occur naturally")
+    var guard=M.new()
+    guard.start_stage(0)
+    guard.invuln=0
+    guard.spawn_in=90
+    guard.crouch(true)
+    guard.launch(guard.x,64,0,0)
+    ticks(guard,1)
+    check(guard.hp==7,"crouch clears the high flare")
+    guard.crouch(false)
+    ticks(guard,1)
+    check(guard.hp==6,"standing in the flare deals damage")
+    guard.invuln=0
+    guard.crouch(true)
+    guard.launch(guard.x,8,0,1)
+    ticks(guard,1)
+    check(guard.hp==4,"ground wave still lands while crouching")
+    guard.jump()
+    guard.crouch(true)
+    check(not guard.ducking and guard.vy>0,"jump cancels crouch")
+    var quick=M.new()
+    quick.start_stage(0)
+    check(not quick.cycle_owned(1),"single item swap is a no-op")
+    check(not quick.select_owned(2) and not quick.select_owned(-1),"switch respects locked items")
+    quick.bag.owned=["sword","mower","silicone","glorp"]
+    quick.bag.coins=24
+    quick.attack()
+    var lockout:float=quick.slash_cd
+    check(quick.cycle_owned(1) and quick.pending_slot==6 and quick.bag.equipped==0,"switch during swing is queued")
+    check(quick.slash_cd==lockout,"switch preserves recovery")
+    ticks(quick,17)
+    check(quick.pending_slot<0 and quick.bag.equipped==6 and quick.bag.coins==24,"switch commits after attack for free")
+    check(quick.cycle_owned(-1) and quick.bag.equipped==0,"reverse cycle")
+    check(quick.cycle_owned(-1) and quick.bag.equipped==10,"wrap across pages")
+    quick.evade()
+    check(quick.select_owned(9) and quick.bag.equipped==10,"dash cannot be converted to a different move")
+    ticks(quick,13)
+    check(quick.bag.equipped==9 and quick.bag.item().name=="Spring Hammer","legacy key carries to spring hammer")
+    quick.mode=M.Mode.PAUSE
+    check(not quick.cycle_owned(1),"no swap while paused")
+    for motion in ["sweep","lift","low","slam","burst"]:
+        var action=M.new()
+        action.start_stage(0)
+        var target_scout=action.spawn(0,-1)
+        target_scout.hp=1
+        target_scout.x=action.x+55
+        if motion=="lift": action.combo_step=1
+        if motion=="burst": action.combo_step=2
+        if motion=="slam": action.height=16
+        action.crouch(motion=="low")
+        action.chain_time=1
+        action.attack()
+        action.strike()
+        var down=action.events.back()
+        check(down[0]=="down" and down[7]==motion and down[6]==1,"impact follows attack: "+motion)
+    var fx=preload("res://scripts/knockout.gd").new()
+    var seeded=RandomNumberGenerator.new()
+    seeded.seed=145
+    for i in range(23):
+        var id:int=i%10
+        fx.burst(5 if i%2 else 955,id,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
+    for i in 480: fx.tick(1.0/60)
+    check(fx.pieces.size()==23*8 and fx.moving==0 and fx.drops.is_empty(),"whole maximum wave remains after timers")
+    for part in fx.pieces:
+        check(part.rest and is_equal_approx(part.p.y,part.floor) and part.p.x>=18 and part.p.x<=942,"settles in bounds")
+    var first=fx.pieces[0].p
+    var stains=fx.splashes.size()
+    for i in 3600: fx.tick(1.0/60)
+    check(fx.pieces[0].p==first and fx.splashes.size()==stains and stains>0,"inactive floor remains intact for another minute")
+    fx.clear()
+    check(fx.pieces.is_empty() and fx.splashes.is_empty(),"attempt reset")
     print("Combat checks: %d passed, %d failed. Campaign score %d, vitality %d."%[passed,failed,run.score,run.hp])
     quit(1 if failed else 0)

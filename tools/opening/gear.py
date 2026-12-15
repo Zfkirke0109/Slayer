@@ -1,5 +1,6 @@
 """Paint equipment once for both the armory labels and the knight's hand."""
-from illustration import path, circle, group, ink, gold, raster, knight, scout
+from illustration import path, circle, group, ink, gold, raster, knight
+from patrol import scout, PALETTES, PIVOTS, components
 from PIL import Image
 from pathlib import Path
 import math
@@ -40,19 +41,21 @@ def gear(k):
     if k==7:
         return line('M13 0H102','#147b99',15)+line('M13 0H102','#33e7ff',10)+line('M13 0H102','#ecffff',5)+shape('M-12 -5H15V5H-12Z','#4f697a')+line('M-8 -4V4 M-3 -4V4 M12 -5V5','#cfdee3',2)+circle(6,0,2,'#fd654e')
     if k==9:
-        # Bright, flexible novelty club with a silicone suction base.
-        return (shape('M-9 -16Q-2 -20 5 -10Q25 -7 71 -10Q91 -16 97 -1Q98 14 77 12L6 10Q-5 20 -10 17Z','#d35c99')
-            +line('M4 6Q32 6 77 8','#913971',4)
-            +line('M72 -9Q64 -3 72 9','#7d3060',2)
-            +line('M12 -5L57 -6 M78 -6L87 -5','#ffc1db',3))
+        spring=handle+line('M17 0H70',ink,6)+line('M17 0H70','#8b9ba5',3)
+        for x in range(18,58,7):
+            spring+=line(f'M{x} 6l5 -12',ink,5)+line(f'M{x} 6l5 -12','#c9dae2',2.6)
+        spring+=shape('M60 -19H91V19H60Z','#f5b036')
+        spring+=shape('M56 -26H95V-15H56Z M56 15H95V26H56Z','#e54647')
+        return spring+shape('M78 -13L67 2 75 2 72 13 85 -3 77 -3Z','#fff3ae',1.4)
     if k==10:
-        body=shape('M-10 -15Q0 -18 15 -8C34 -19 38 2 65 -9Q80 -16 90 0Q80 16 64 9C40 -2 35 19 14 8Q-1 19 -10 14Z','#7546ba')
-        body+=path('M4 5Q31 -8 52 0L80 -6Q58 6 38 6L20 10Z','#a990ef')
-        for j in range(5):
-            x=12+10*j
-            body+=line(f'M{x} -8q-8 8 1 16','#352661',2)
-            body+=circle(x,-4,2,'#9dffb4')
-        return body+shape('M59 -8L72 -19 69 -10 80 -13 89 -5 76 0Z M58 8L72 20 69 10 81 14 90 5 77 0Z','#b786ee')+circle(84,0,6,'#90ff9c')+circle(85,-2,2,'#f3ffe7')
+        # Telescoping space grabber. The runtime slides the jaws along a luminous tether.
+        s=handle+edge+line('M20 0H55',ink,8)+line('M20 0H55','#5bf2d8',4)
+        s+=shape('M45 -6L55 -20 78 -26 96 -17 83 -15 71 -18 58 -6Z','#9b80f5')
+        s+=shape('M45 6L55 20 78 26 96 17 83 15 71 18 58 6Z','#8567da')
+        s+=shape('M42 -9L51 -16 64 -11 70 0 64 11 51 16 42 9Z','#5649aa')
+        s+=circle(56,0,10,ink)+circle(56,0,8,'#adff74')+circle(59,0,4,ink)
+        s+=circle(58,-2,1.6,'#ffffff')+circle(84,0,8,'#a3fe72')+circle(82,-2,3,'#ffffff')
+        return s
     if k==11:
         return (handle+line('M8 0H57','#a4d9ed',7)+shape('M42 0Q43 -14 61 -15L76 -22V22L62 15Q44 14 42 0Z','#499bcc')
             +line('M52 -7L73 -13 M52 7L73 13 M73 -19V19','#bfeffe',3)+circle(81,0,6,'#a9ffff'))
@@ -79,21 +82,33 @@ def gear(k):
     raise ValueError(k)
 
 def build():
-    atlas=Image.new('RGBA',(256*8,256*10))
-    for row in range(10):
+    atlas=Image.new('RGBA',(256*8,256*3))
+    for row in range(3):
         for i in range(8):
             phase=i*math.pi/4
-            if row<2:
-                body=knight(phase,combat=True,stride=math.sin(phase) if row==0 else -.6)
-                transform='translate(64 122) scale(-.25 .25) translate(-272 -444)'
-                if row==1:transform+=' rotate(-13 272 444)'
-            else:
-                moving=row<6
-                body=scout((row-2)%4,phase,math.sin(phase) if moving else 0,0 if moving else math.sin(i*math.pi/7))
-                transform='translate(64 122) scale(-.414 .414) translate(-100 -230)'
+            body=knight(phase,combat=True,stride=math.sin(phase) if row==0 else -.6,duck=row==2)
+            transform='translate(64 122) scale(-.25 .25) translate(-272 -444)'
+            if row==1:transform+=' rotate(-13 272 444)'
             pic=raster(group(body,transform),128,128,2)
             atlas.paste(pic,(256*i,256*row))
     atlas.save(ART/'cast.png',optimize=True)
+    # Sixteen poses per rank in two actions of eight. Both textures fit GLES 3's 4096 limit.
+    ranks=Image.new('RGBA',(192*16,192*len(PALETTES)))
+    parts=Image.new('RGBA',(160*len(PIVOTS),160*len(PALETTES)))
+    for model in range(len(PALETTES)):
+        for i in range(16):
+            phase=i*math.pi/4
+            step=math.sin(phase) if i<8 else 0
+            # Hold the windup until frame 5, follow through quickly, recover.
+            action=0 if i<8 else [0,-.20,-.36,-.46,-.51,-.37,1,.24][i-8]
+            frame=scout(model,phase,step,action)
+            transform='translate(64 122) scale(-.414 .414) translate(-100 -230)'
+            ranks.paste(raster(group(frame,transform),128,128,1.5),(192*i,192*model))
+        for i,(svg,(x,y)) in enumerate(zip(components(model),PIVOTS)):
+            transform=f'translate(40 40) scale(-.414 .414) translate({-x} {-y})'
+            parts.paste(raster(group(svg,transform),80,80,2),(i*160,model*160))
+    ranks.save(ART/'patrol.png',optimize=True)
+    parts.save(ART/'parts.png',optimize=True)
     strip=Image.new('RGBA',(288,18*176))
     for k in range(18):
         strip.paste(raster(group(gear(k),'translate(16 34)'),144,88,2),(0,k*176))

@@ -106,7 +106,7 @@ def forest():
     return raster(''.join(s),W,H)
 
 ink='#070c15'; deep='#121824'; mid='#253144'; light='#8597ac'; gold='#e6bf73'; ochre='#a77540'
-def knight(t,talk=0,question=0,extend=0,turn=0,combat=False,stride=0):
+def knight(t,talk=0,question=0,extend=0,turn=0,combat=False,stride=0,duck=False):
     """Blackened plate, split crimson mantle and a hinged, peaked visor. The hilt moves along the sheath axis until clear."""
     s=[]
     def P(d,f,st=ink,w=3):return path(d,f,st,w)
@@ -128,6 +128,14 @@ def knight(t,talk=0,question=0,extend=0,turn=0,combat=False,stride=0):
         bone+=riv(278,354,2)
         angle=stride*(26 if back else -26)
         legs+=group(bone,f'translate({tx} {dy}) rotate({angle} 270 306)')
+    if duck:
+        # Heel tucked under the back knee, front sabaton braced against the ground.
+        legs=P('M260 354L334 367 372 401 344 426 253 439 230 422Z',mid)
+        legs+=P('M348 409L396 401 410 424 387 438 308 439 301 423Z','url(#plate)')
+        legs+=P('M302 361L205 349 188 376 212 416 242 415 240 391 303 401Z','url(#plate)')
+        legs+=P('M205 404L245 410 250 440 167 440 162 430Z',deep)
+        legs+=P('M223 343L242 354 239 378 204 385 184 370 192 350Z',mid)+riv(207,357)
+        legs+=path('M185 427L225 425M306 421L370 416','none',light,3)
     s.append(legs)
     body=''
     # Crimson split mantle, segmented collar and brigandine.
@@ -217,83 +225,7 @@ def knight(t,talk=0,question=0,extend=0,turn=0,combat=False,stride=0):
     glove=P('M-9 -6L-2 -10 7 -6 10 1 5 8 -5 8 -11 3Z','#4a5a6b',ink,2.4)
     glove+=path('M-5 -3L4 0 M-6 1L4 4 M-5 5L1 7','none',deep,1.7)
     body+=group(glove,f'translate({wx:.2f} {wy:.2f}) rotate({angle-20:.2f})')
+    if duck:
+        body=group(body,'translate(7 73) rotate(-44 272 300)')
     s.append(group(body,f'translate(0 {math.sin(t*2)*1.0+talk*.7:.2f})'))
     return ''.join(s)
-
-def scout(kind, phase, step=0, action=0):
-    """Adult expedition crew in trail uniforms, looking left. Pivot at boot level, x=100 and y=231."""
-    scarf=['#d54e36','#3f9ec5','#ffc151','#a078dd'][kind]
-    coat=['#d9af6e','#81955c','#c99852','#537663'][kind]
-    skin=['#d99965','#98583e','#f0b980','#bf7e51'][kind]
-    def P(d,c,sw=2.4):return path(d,c,ink,sw)
-    def line(d,c=ink,w=2):return path(d,'none',c,w)
-    def dot(x,y,r,c):return circle(x,y,r+1,ink)+circle(x,y,r,c)
-    s=''
-    for side in [1,-1]:
-        leg=P('M91 146L112 146 109 196 104 218 88 216Z',skin)
-        leg+=P('M89 189L110 187 108 217 88 218Z','#dfd0a0')
-        leg+=line('M91 194H108',scarf,4)
-        leg+=P('M88 211L108 210 111 228 72 228Q68 219 88 211Z','#604033')
-        leg+=line('M75 225L109 225 M85 215L92 219 M90 213L97 217','#dfb778',1.7)
-        s+=group(leg,f'translate({side*16} 0) rotate({side*step*27} 98 148)')
-    s+=P('M72 138H126L134 174 101 175 96 163 90 175 60 172Z','#384737')
-    if kind==1:
-        s+=P('M113 71Q160 59 164 90V142L126 147Z','#6f4937')
-        s+=P('M130 108L166 103 168 131 131 137Z','#957451')
-        s+=P('M115 62H157Q174 68 164 83H121Z','#7f9a7c')
-        s+=dot(157,73,8,'#456b5a')+dot(157,73,3,'#87a986')
-    if kind==2:
-        s+=line('M138 140L131 12','#754934',5)+P('M131 16L185 29 134 45Z',scarf)
-    body=P('M83 74L116 74Q136 76 138 102L132 144 64 144 67 92Z',coat)
-    body+=P('M65 131L132 131 134 142 62 143Z','#644532')+P('M85 132H101V142H85Z',gold,1.5)
-    body+=P('M70 104H88V122H70Z','#9d7342',1.3)+line('M70 104L79 111 88 104',ink,1.2)
-    body+=P('M117 75L128 82 88 132 74 130Z','#634c35',1.6)
-    for i,c in enumerate([gold,'#d96747','#89bbb2']):body+=dot(109-i*8,96+i*10,3.1,c)
-    body+=P('M68 79L84 88 119 72 109 88 90 96 95 113 84 107 74 115 80 96Z',scarf)
-    body+=dot(85,94,4,gold)
-    body+=P('M121 82Q139 80 145 104L126 113 115 98Z',coat)+line('M126 108L141 101',scarf,4)
-    body+=P('M127 111L144 105 151 130 135 150 122 140 136 126Z',skin)+P('M128 132L143 141 137 148 123 139Z','#634734')
-    head=P('M68 39Q74 23 109 32L122 58 110 75 90 81 71 73 69 65 60 62 67 54Z',skin)
-    head+=P('M67 40Q102 14 121 40L122 68 110 74 106 57 98 60 95 45Z','#402b24')
-    head+=circle(105,57,6,skin)+line('M70 47L80 49M86 49L96 47',ink,3)
-    head+=circle(75,54,2.9,ink)+circle(90,54,3.2,ink)+line('M76 68L87 67',ink,1.8)
-    if kind in (0,3):
-        head+=P('M61 39L72 15 91 9 114 17 125 40Z','#887043' if kind==0 else '#574235')
-        head+=P('M62 31L120 29 124 39 60 40Z',scarf)
-        head+=P('M39 43Q59 33 92 35Q135 30 148 41Q126 48 92 44Q66 49 39 43Z','#a68a55')
-        head+=dot(88,32,4,gold)
-        if kind==3:
-            head+=P('M80 63Q71 58 65 68L75 70 81 67Q86 74 102 68Q92 59 80 63Z','#442d21',1.4)
-            head+=P('M119 28Q121 5 143 4L132 20Z','#e4d6ad',1.3)
-    elif kind==1:
-        head+=P('M62 37Q65 15 89 11Q121 9 126 40Z','#23566a')+P('M61 32Q94 27 126 34L126 46 61 44Z',scarf)
-        head+=dot(95,11,7,scarf)+P('M67 66L81 72 102 67 104 57 112 62 106 78 83 86 68 77Z','#493026',1.3)
-    else:
-        head+=P('M60 39Q65 13 96 15Q123 16 126 41Z',scarf)+P('M40 44Q57 33 95 37L101 44Z','#976346')
-        head+=line('M90 17Q75 24 76 35','#916139',1.7)
-    # Broad shoulders, weathered faces and four different beard shapes for the adult patrol.
-    hair=['#77422c','#412627','#8e5634','#79716a'][kind]
-    jaw=['M64 62L72 65 82 64 94 68 102 58 107 62 102 79 87 87 73 83 65 74Z',
-         'M64 61L79 66 91 62 102 64 103 56 111 59 107 79 93 93 77 89 67 78Z',
-         'M66 63L76 65 87 64 99 68 105 58 107 69 101 78 86 84 70 78Z',
-         'M65 65L78 62 96 66 103 58 109 63 104 78 98 91 89 87 85 94 72 84Z'][kind]
-    head+=P(jaw,hair,1.6)
-    head+=P('M82 61Q76 58 72 62L61 67Q70 71 81 66Q93 72 100 65L93 64Q89 59 82 61Z',hair,1.2)
-    head+=line('M77 69L88 69 M71 49L79 51 M88 51L97 47',ink,2)
-    head+=line('M71 72L75 78 M96 72L92 79 M84 74L83 80','#c08c64' if kind!=3 else '#ded2bd',1.35)
-    head+=line('M92 56L96 58 M94 55L99 54 M72 57L70 59','#815334',1.1)
-    body+=group(head,f'rotate({math.sin(phase)*4-action*9} 95 75) translate(9 7) scale(.90)')
-    arm=P('M67 87L77 105 54 132 34 123 36 111 51 113Z',skin)
-    arm+=P('M85 88L67 76Q56 77 51 97L67 108Z',coat)+line('M54 94L69 104',scarf,4)
-    if kind in (0,3):
-        arm+=line('M40 205L37 32',ink,7)+line('M40 205L37 32','#ae7943',3.8)+dot(37,31,5,gold)
-        if kind==3:arm+=P('M35 37L-15 45 -4 60 -16 79 36 69Z',scarf)+path('M11 47L21 56 11 66 1 56Z','#ffe4a0')
-    elif kind==1:
-        arm+=line('M39 100L33 154',ink,9)+dot(32,161,21,'#889ca2')+dot(32,161,16,'#3a474b')
-    else:
-        arm+=line('M22 140L36 117 52 140','#c48c49',4)+P('M17 140H53L49 174H21Z','#ffad3c')
-        arm+=P('M15 140L23 133H48L57 141Z','#544032')+path('M26 166L36 145 44 166Z','#fff3aa')
-        arm+=line('M19 173H51','#573d2e',6)
-    arm+=P('M28 111L39 107 47 115 44 127 31 126 25 121Z',skin)
-    body+=group(arm,f'rotate({action*38+math.sin(phase)*3} 67 90)')
-    return s+group(body,f'translate(0 {math.sin(phase)*1.8-abs(step)*3}) rotate({action* -7} 95 140)')

@@ -14,6 +14,7 @@ const Armory = preload("res://scripts/armory.gd")
 const BUY = Rect2(616,353,293,61)
 const CONTINUE = Rect2(615,443,295,60)
 const OPEN_SHOP = Rect2(355,445,250,55)
+const PATROL = preload("res://art/patrol.png")
 const CAST = preload("res://art/cast.png")
 const SOUNDS = {"splat":preload("res://audio/splat.wav"),"hatch":preload("res://audio/hatch.wav"),
     "coin":preload("res://audio/coin.wav"),"mower":preload("res://audio/mower.wav"),
@@ -26,13 +27,17 @@ const PAPER = Color("#f7e8c9")
 const AMBER = Color("#ffb56b")
 const INK = Color("#102328")
 const TEAL = Color("#a2c9bc")
+const SHORTCUTS = [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B,KEY_N,KEY_M]
 const CONTROLS = {
+    "duck":Rect2(198,430,80,91),"swap":Rect2(555,437,89,85),
     "left":Rect2(24,430,80,91),"right":Rect2(111,430,80,91),
     "jump":Rect2(651,437,86,85),"dash":Rect2(744,437,86,85),"cut":Rect2(839,417,99,105),
     "pause":Rect2(875,13,64,58)}
 const SUPPLIES = [Rect2(102,230,244,131),Rect2(358,230,244,131),Rect2(614,230,244,131)]
 const RETURN = Rect2(208,368,250,56)
 const AGAIN = Rect2(503,368,250,56)
+const GUIDE = Rect2(352,439,236,57)
+const BACK = Rect2(743,22,183,49)
 const RESUME = Rect2(108,352,222,62)
 const SOUND = Rect2(351,352,238,62)
 const CAMP = Rect2(609,352,239,62)
@@ -40,6 +45,7 @@ var m=Model.new()
 var inventory=Armory.new()
 var selection:=0
 var pickups:Array=[]
+var swap_hint:=0.0
 var save_error:=false
 var save_path:="user://watch.cfg"
 var fingers:Dictionary={}
@@ -93,6 +99,7 @@ func reset_watch() -> void:
     m=Model.new()
     m.bag=inventory
     pickups.clear()
+    swap_hint=0.0
     knockout.clear()
     m.start_stage(0)
     hitstop=0.0
@@ -140,9 +147,12 @@ func consume_events() -> void:
         var name:String=e[0]
         if name=="down":
             cue("coin")
-            knockout.burst(e[1],e[4],e[5],rng)
+            knockout.burst(e[1],e[4],e[5],Model.SCALE[e[4]],e[6],e[7],e[8],rng)
             cue("splat")
             pickups.append({"p":Vector2(e[1],Model.GROUND-e[2]),"amount":e[3],"life":.87})
+            save_settings()
+        elif name=="switch":
+            cue("dash")
             save_settings()
         elif name=="hatch":
             sparks(e[1],e[2],27,Color("#bdfb79"))
@@ -167,7 +177,7 @@ func consume_events() -> void:
     m.events.clear()
 
 func _physics_process(dt:float) -> void:
-    if m.mode!=Model.Mode.PAUSE: local_time+=dt
+    if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE]: local_time+=dt
     fps_time+=dt
     if fps_time>.55:
         fps_time=0.0
@@ -176,23 +186,29 @@ func _physics_process(dt:float) -> void:
         var left=held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
         var right=held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
         var axis=float(int(right)-int(left))
+        var duck:=held("duck") or Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S)
         if not Input.get_connected_joypads().is_empty():
             var pad:int=Input.get_connected_joypads()[0]
+            duck=duck or Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_DOWN) or Input.get_joy_axis(pad,JOY_AXIS_LEFT_Y)>.65
             if absf(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X))>.25: axis=Input.get_joy_axis(pad,JOY_AXIS_LEFT_X)
             if Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_LEFT): axis=-1
             if Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_RIGHT): axis=1
+        m.crouch(duck)
+        swap_hint=maxf(0,swap_hint-dt)
         if hitstop>0:
             hitstop-=dt
         else:
-            if held("cut") or Input.is_physical_key_pressed(KEY_J): m.attack()
+            if held("cut") or Input.is_physical_key_pressed(KEY_J) or Input.is_physical_key_pressed(KEY_SPACE): m.attack()
             m.step(dt,axis)
         if m.mode!=Model.Mode.PLAY:
             release_inputs()
             overlay_choice=0
             if m.mode==Model.Mode.SHOP: focus_shop()
             commit_best()
-    if m.mode!=Model.Mode.PAUSE:
+    if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE]:
         knockout.tick(dt)
+        if knockout.moving==0 and knockout.drops.is_empty() and not knockout.pieces.is_empty():
+            knockout.archive(self,m.arena)
         shake=maxf(0,shake-dt)
         for coin in pickups:
             coin.life-=dt
@@ -227,6 +243,7 @@ func _notification(what:int) -> void:
             toggle_pause()
     elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
         if m.mode==Model.Mode.PLAY or m.mode==Model.Mode.PAUSE: toggle_pause()
+        elif m.mode==Model.Mode.GUIDE: overlay_action(0)
         elif m.mode==Model.Mode.SHOP: overlay_action(10)
         else: get_tree().quit()
 
@@ -240,6 +257,9 @@ func act(action:String) -> void:
         "jump": m.jump()
         "cut": m.attack()
         "dash": m.evade()
+        "duck": m.crouch(true)
+        "swap":
+            if not m.cycle_owned(1): swap_hint=1.4
         "pause": toggle_pause()
 
 func focus_shop() -> void:
@@ -273,8 +293,9 @@ func overlay_action(i:int) -> void:
                 overlay_choice=0
                 release_inputs()
         Model.Mode.SUPPLY:
+            if i<0 or i>=3: return
+            knockout.archive(self,m.arena)
             m.take_upgrade(i)
-            knockout.clear()
             pickups.clear()
             dust.clear()
             release_inputs()
@@ -287,6 +308,10 @@ func overlay_action(i:int) -> void:
                 else: cue("chime")
                 save_settings()
             elif i==2: get_tree().quit()
+            elif i==3: m.mode=Model.Mode.GUIDE
+        Model.Mode.GUIDE:
+            m.mode=Model.Mode.PAUSE
+            overlay_choice=0
         Model.Mode.LOST:
             if i==0: get_tree().quit()
             elif i==1: reset_watch()
@@ -301,7 +326,8 @@ func overlay_tap(p:Vector2) -> void:
             for i in PAGE_SIZE: choices.append(card_rect(i))
             choices.append_array([BUY,CONTINUE,PREVIOUS_PAGE,NEXT_PAGE])
         Model.Mode.SUPPLY: choices=SUPPLIES
-        Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP]
+        Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE]
+        Model.Mode.GUIDE: choices=[BACK]
         Model.Mode.LOST: choices=[RETURN,AGAIN,OPEN_SHOP]
     for i in choices.size():
         if choices[i].has_point(p):
@@ -349,7 +375,7 @@ func _input(e:InputEvent) -> void:
     if e is InputEventScreenTouch:
         pointer(e.index,e.position,e.pressed)
     elif e is InputEventScreenDrag and fingers.has(e.index):
-        if fingers[e.index] in ["left","right",""] and e.position.x<230:
+        if fingers[e.index] in ["left","right","duck",""] and e.position.x<300:
             fingers[e.index]=action_at(e.position)
     elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
         pointer(-1,e.position,e.pressed)
@@ -357,16 +383,25 @@ func _input(e:InputEvent) -> void:
         var key=e.keycode
         if m.mode==Model.Mode.SHOP:
             shop_key(key)
+        elif m.mode==Model.Mode.GUIDE:
+            if key in [KEY_ESCAPE,KEY_P,KEY_SPACE,KEY_ENTER,KEY_G]: overlay_action(0)
         elif key in [KEY_ESCAPE,KEY_P]:
             if m.mode in [Model.Mode.PLAY,Model.Mode.PAUSE]: toggle_pause()
         elif m.mode==Model.Mode.PLAY:
-            if key in [KEY_SPACE,KEY_UP,KEY_W]: act("jump")
+            if key in [KEY_UP,KEY_W]: act("jump")
             elif key==KEY_K: act("dash")
-            elif key==KEY_J: act("cut")
+            elif key in [KEY_J,KEY_SPACE]: act("cut")
+            elif key==KEY_E: act("swap")
+            elif key==KEY_Q:
+                if not m.cycle_owned(-1): swap_hint=1.4
+            elif key>=KEY_1 and key<=KEY_9: m.select_owned(key-KEY_1)
+            elif key in SHORTCUTS: m.select_owned(SHORTCUTS.find(key))
+        elif m.mode==Model.Mode.PAUSE and key==KEY_G:
+            overlay_action(3)
         else:
             if key in [KEY_1,KEY_2,KEY_3]: overlay_action(key-KEY_1)
             elif key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
-                var count=3
+                var count=4 if m.mode==Model.Mode.PAUSE else 3
                 overlay_choice=posmod(overlay_choice+(-1 if key in [KEY_LEFT,KEY_A] else 1),count)
             elif key in [KEY_ENTER,KEY_SPACE]: overlay_action(overlay_choice)
     elif e is InputEventJoypadButton and e.pressed:
@@ -376,13 +411,16 @@ func _input(e:InputEvent) -> void:
                 JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,
                 JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E}
             shop_key(keys.get(e.button_index,0))
+        elif m.mode==Model.Mode.GUIDE:
+            if e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_START]: overlay_action(0)
         elif e.button_index==JOY_BUTTON_START: toggle_pause()
         elif m.mode==Model.Mode.PLAY:
             if e.button_index==JOY_BUTTON_A: act("jump")
             elif e.button_index==JOY_BUTTON_X: act("cut")
+            elif e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_Y]: act("swap")
             elif e.button_index in [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER]: act("dash")
         else:
-            var count=3
+            var count=4 if m.mode==Model.Mode.PAUSE else 3
             if e.button_index==JOY_BUTTON_DPAD_LEFT: overlay_choice=posmod(overlay_choice-1,count)
             elif e.button_index==JOY_BUTTON_DPAD_RIGHT: overlay_choice=(overlay_choice+1)%count
             elif e.button_index==JOY_BUTTON_A: overlay_action(overlay_choice)
@@ -405,6 +443,12 @@ func actor(row:int,frame:int,px:float,h:float,face:int,scale_factor:float,flash:
     draw_texture_rect_region(CAST,Rect2(-64,-122,128,128),Rect2(256*posmod(frame,8),256*row,256,256),tint)
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
+func patrol_actor(profile:int,frame:int,base:Vector2,face:int,scale_factor:float,flash:=0.0) -> void:
+    draw_set_transform(base,0,Vector2(face,1)*scale_factor)
+    var tint=Color(1.65,1.55,1.25) if flash>0 else Color.WHITE
+    draw_texture_rect_region(PATROL,Rect2(-64,-122,128,128),Rect2(192*frame,192*profile,192,192),tint)
+    draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
 func shadow_at(px:float,rad:float) -> void:
     draw_set_transform(Vector2(px,Model.GROUND+2),0,Vector2(1,.14))
     draw_circle(Vector2.ZERO,rad,Color(0.03,.07,.08,.50))
@@ -421,11 +465,11 @@ func game_world() -> void:
             if m.arena==3: p.y=407-p.y
             var tint:Color=Color("#ffb149") if m.arena==3 else Color("#b9efff")
             draw_circle(p,1.6,tint)
-    knockout.paint(self)
+    knockout.paint(self,m.arena)
     shadow_at(m.x,26)
     for e in m.enemies:
         shadow_at(e.x,40 if e.kind==3 else 20)
-        var sz:float=[.93,1.02,.98,1.17][e.kind]
+        var sz:float=Model.SCALE[e.profile]
         if e.state=="tell":
             var pulse=.6+.35*sin(local_time*19)
             var top=Vector2(e.x,Model.GROUND-e.h-(111*sz))
@@ -433,27 +477,24 @@ func game_world() -> void:
             draw_line(top+Vector2(0,-5),top+Vector2(0,2),PAPER,2)
             draw_circle(top+Vector2(0,5),1.3,PAPER)
             if e.kind==3: draw_arc(Vector2(e.x,Model.GROUND),36+15*(1-e.timer),PI,TAU,23,AMBER,2)
-        var row:int=2+e.kind
-        var frame:int=int(e.phase)
+        var frame:int=int(e.phase)%8
         if e.state=="tell":
-            row+=4
-            frame=clampi(int((1-e.timer/Model.WINDUP[e.kind])*6),0,5)
+            frame=8+clampi(int((1-e.timer/Model.WINDUP[e.kind])*6),0,5)
         elif e.state=="recover":
-            row+=4
-            frame=6 if e.timer>.28 else 7
-        actor(row,frame,e.x,e.h,e.face,sz,e.flash)
+            frame=14 if e.timer>.28 else 15
+        patrol_actor(e.profile,frame,Vector2(e.x,Model.GROUND-e.h),e.face,sz,e.flash)
         if e.chill>0:
             draw_arc(Vector2(e.x,Model.GROUND-46),34,-2.8,1.2,17,Color("#8af3ff"),2,true)
     var hero_frame=int(m.walk_phase) if absf(m.walk_input)>.05 else 0
     if m.height>1: hero_frame=1 if m.vy>0 else 5
     if m.invuln<.28 or int(m.invuln*12)%2==0:
-        actor(int(m.dash>0),hero_frame,m.x,m.height,m.facing,1)
+        actor(2 if m.ducking else int(m.dash>0),hero_frame,m.x,m.height,m.facing,1)
         held_gear()
         if m.shield>0:
             draw_arc(Vector2(m.x,Model.GROUND-m.height-47),54,0,TAU,44,Color("#9cdbea99"),2,true)
     for egg in m.eggs:
         var center=Vector2(egg.x,Model.GROUND-egg.h)
-        draw_set_transform(center,local_time*4,Vector2(.78,1.1))
+        draw_set_transform(center,local_time*4,Vector2.ONE)
         draw_circle(Vector2.ZERO,12,Color("#412e55"))
         draw_circle(Vector2.ZERO,10,Color("#bbff76"))
         draw_circle(Vector2(-3,-4),3,Color("#faffdd"))
@@ -478,6 +519,7 @@ func paint_gear(index:int,anchor:Vector2,angle:float,zoom:float,face:int=1,lengt
 
 func held_gear() -> void:
     var hand:=Vector2(m.x+m.facing*(37 if m.dash>0 else 27),Model.GROUND-m.height-(42 if m.dash>0 else 50))
+    if m.ducking: hand=Vector2(m.x+30*m.facing,Model.GROUND-11)
     var key:String=inventory.item().key
     var active:bool=m.slash>0
     var progress:float=1-m.slash/m.swing_time
@@ -485,14 +527,22 @@ func held_gear() -> void:
     var size:=1.0
     var extension:=1.0
     if key=="glorp":
-        extension=(41.0+148.0*m.stretch())/90.0
         angle=lerpf(-.67,.58,progress) if active else -.46
-        if active:
-            var tip:=hand+Vector2(cos(angle)*m.facing,sin(angle))*90*extension
-            draw_circle(tip,12,Color("#9efc763c"))
+        if m.ducking: angle=-.14
+        var reach:float=41.0+148.0*m.stretch()
+        var jaw_scale:=minf(1.0,(reach-14.0)/76.0)
+        var jaw:float=reach-90.0*jaw_scale
+        draw_set_transform(hand,angle*m.facing,Vector2(m.facing,1))
+        var tether:float=jaw+49*jaw_scale
+        draw_line(Vector2(12,0),Vector2(tether,0),Color("#282448"),8)
+        draw_line(Vector2(12,0),Vector2(tether,0),Color("#5bf2d8"),3)
+        draw_texture_rect_region(GEAR,Rect2(-16,-34,40,88),Rect2(0,1760,80,176))
+        draw_texture_rect_region(GEAR,Rect2(jaw+40*jaw_scale,-34*jaw_scale,88*jaw_scale,88*jaw_scale),Rect2(112,1760,176,176))
+        draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+        return
     elif key=="sun" and active:
         var a:=progress*TAU
-        hand=Vector2(m.x,hand.y)+Vector2(cos(a)*m.facing*79,sin(a)*32)
+        hand=Vector2(m.x,Model.GROUND-m.height-53)+Vector2(cos(a)*m.facing*79,sin(a)*27)
         angle=a+PI/2
         hand-=Vector2(cos(angle)*m.facing,sin(angle))*42
     elif key=="hook":
@@ -500,6 +550,9 @@ func held_gear() -> void:
         extension=.55+.8*m.stretch()
     elif key=="mower":
         angle=0
+        if m.ducking:
+            # The wheels stay level while the knight crouches at the side of the deck.
+            hand=Vector2(m.x-9*m.facing,Model.GROUND-50)
         if active:
             hand.y+=sin(local_time*80)*1.6
             for i in 5:
@@ -512,6 +565,7 @@ func held_gear() -> void:
         if key=="silicone": extension=.94+.14*sin(progress*TAU)
         var direction:=1 if m.combo_step!=2 else -1
         angle=lerpf(-1.53,.52,progress if direction==1 else 1-progress)
+        if m.ducking: angle=lerpf(-.77,-.14,progress if direction==1 else 1-progress)
         var start:=angle-.73*direction
         if m.facing<0:
             start=PI-start
@@ -562,26 +616,36 @@ func hud() -> void:
     words(690,69,"%06d"%m.score,23,PAPER,true)
     box(CONTROLS.pause,Color("#14292deb"),Color("#6b847a"))
     for xx in [899,910]:draw_rect(Rect2(xx,32,5,20),PAPER)
-    if m.combo>=2:words(766,115,"%d HIT"%m.combo,23,AMBER,true)
+    if m.combo>=2:
+        words(766,115,"%d HIT"%m.combo,23,AMBER,true)
+        var streak:float=clampf(m.combo_time/1.65,0,1)
+        draw_rect(Rect2(766,121,95,3),Color("#253e40"))
+        draw_rect(Rect2(766,121,95*streak,3),AMBER)
+    if m.finish_delay>0:
+        box(Rect2(331,163,298,47),Color("#10262bf4"),AMBER)
+        words(331,194,"ROUND %d CLEAR"%(m.stage+1),22,PAPER,true,298,HORIZONTAL_ALIGNMENT_CENTER)
     var boss=null
     for e in m.enemies:
         if e.kind==3:boss=e
     if boss:
         box(Rect2(313,96,335,44),Color("#17282de8"),Color("#a58162"))
-        words(323,115,"PATROL CAPTAIN",14,PAPER,true)
+        words(323,115,"EAGLE SCOUT   ·   "+Model.TRAITS[boss.profile].to_upper(),14,PAPER,true)
         draw_rect(Rect2(324,123,311,6),Color("#4f5050"))
         draw_rect(Rect2(324,123,311.0*boss.hp/boss.max_hp,6),AMBER)
     if m.stage_time<3.4 and not boss:
         box(Rect2(211,100,538,64),Color("#13272bf4"),Color("#829083"))
-        var instruction=["Hold CUT for a combo. JUMP or DASH through danger.","Signal scouts fire flares. Jump them or dash past.","Jump the captain’s ground wave, then close in."][m.stage%3]
+        var instruction=["Hold CUT for a combo. JUMP or DASH through danger.","Hold DUCK to slip under flares or cut low.","Jump the captain’s ground wave, then close in."][m.stage%3]
         words(219,127,"ROUND %d   /   %s"%[m.stage+1,Model.NAMES[m.arena].to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
         words(219,151,instruction,16,PAPER,false,522,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(27,114,"CLEARED   %d / %d"%[m.stage_kills,m.wave.size()],15,PAPER,true)
+    if swap_hint>0:
+        box(Rect2(291,164,378,40),Color("#10262bef"),AMBER)
+        words(291,190,"Unlock more gear at the armory",18,PAPER,true,378,HORIZONTAL_ALIGNMENT_CENTER)
     draw_controls()
 
 func draw_controls() -> void:
-    for key in ["left","right","jump","dash","cut"]:
+    for key in ["left","right","duck","swap","jump","dash","cut"]:
         var r:Rect2=CONTROLS[key]
         var c=r.get_center()
         var primary:bool=key=="cut"
@@ -593,7 +657,14 @@ func draw_controls() -> void:
             draw_polyline(PackedVector2Array([c+Vector2(-6*direction,-12),c+Vector2(7*direction,0),c+Vector2(-6*direction,12)]),col,5,true)
         else:
             var p=c+Vector2(0,-10)
-            if key=="jump":
+            if key=="duck":
+                draw_polyline(PackedVector2Array([p+Vector2(-11,-5),p+Vector2(0,6),p+Vector2(11,-5)]),col,3,true)
+                draw_line(p+Vector2(-13,12),p+Vector2(13,12),col,3,true)
+            elif key=="swap":
+                for d in [-1,1]:
+                    var q:Vector2=p+Vector2(0,d*6)
+                    draw_polyline(PackedVector2Array([q+Vector2(-12*d,0),q+Vector2(12*d,0),q+Vector2(5*d,6*d)]),col,3,true)
+            elif key=="jump":
                 draw_polyline(PackedVector2Array([p+Vector2(-11,4),p+Vector2(0,-9),p+Vector2(11,4)]),col,3,true)
                 draw_line(p+Vector2(0,-6),p+Vector2(0,11),col,3)
             elif key=="dash":
@@ -639,7 +710,7 @@ func shop_overlay() -> void:
     var affordable:bool=inventory.coins>=gear.price
     words(615,136,gear.name,30,PAPER,true)
     words(615,169,gear.perk,16,TEAL)
-    if gear.key=="glorp": words(615,190,"Alien silicone ovipositor",14,AMBER)
+    if gear.key=="glorp": words(615,190,"Alien claw · 3rd swing bursts",14,AMBER)
     var stats=["Damage","Reach","Attack interval"]
     var values=[str(m.power+gear.bonus),str(gear.reach),("%.2f s"%(gear.delay*m.interval_factor))]
     for i in 3:
@@ -657,7 +728,25 @@ func shop_overlay() -> void:
     button(CONTINUE,"Supply chest  ›" if m.shop_return==Model.Mode.SUPPLY else "Back to results",overlay_choice==10)
     if save_error: words(40,522,"Could not save progress on this device.",16,AMBER)
 
+func field_guide() -> void:
+    draw_rect(Rect2(0,0,960,540),Color("#0e2025"))
+    words(33,56,"Patrol field guide",33,PAPER,true)
+    words(354,53,"%d scouts  /  %d arenas"%[Model.RANK_NAMES.size(),Model.NAMES.size()],17,TEAL)
+    button(BACK,"‹  Journal")
+    for i in Model.RANK_NAMES.size():
+        var r:=Rect2(32+181*(i%5),93+209*floori(i/5.0),171,198)
+        var tone:=Color("#82c7fc") if i<3 else (AMBER if i>=8 else TEAL)
+        box(r,Color("#1a343b"),Color("#4d6b69"))
+        var base:=Vector2(r.get_center().x,r.position.y+129)
+        draw_line(base+Vector2(-40,2),base+Vector2(40,2),Color("#0c2328"),4)
+        patrol_actor(i,[0,1,7,0,7,0,1,0,7,0][i],base,1 if i%5<3 else -1,Model.SCALE[i]*1.1)
+        words(r.position.x,r.position.y+156,Model.RANK_NAMES[i],19,PAPER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+        words(r.position.x,r.position.y+180,Model.TRAITS[i],16,tone,false,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+
 func overlay() -> void:
+    if m.mode==Model.Mode.GUIDE:
+        field_guide()
+        return
     draw_rect(Rect2(0,0,960,540),Color(.04,.10,.12,.90))
     if m.mode==Model.Mode.SHOP:
         shop_overlay()
@@ -667,7 +756,7 @@ func overlay() -> void:
     var note=""
     match m.mode:
         Model.Mode.PAUSE:
-            tag="PAUSED";title="Camp journal";note="Move  A/D or arrows     ·     Jump  Space     ·     Cut  J     ·     Dash  K"
+            tag="PAUSED";title="Camp journal";note="Move  A/D    ·    Jump  W    ·    Duck  S    ·    Cut  Space/J    ·    Dash  K    ·    Swap  Q/E"
         Model.Mode.SUPPLY:
             tag="ROUND %d COMPLETE"%(m.stage+1);title="Open the supply chest"
             note="Recover two vitality and choose a buff for your run."
@@ -693,6 +782,7 @@ func overlay() -> void:
         button(RESUME,"Resume",overlay_choice==0)
         button(SOUND,"Sound off" if muted else "Sound on",overlay_choice==1)
         button(CAMP,"Return to camp",overlay_choice==2)
+        button(GUIDE,"Patrol field guide",overlay_choice==3)
     else:
         words(40,266,"%06d"%m.score,40,AMBER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
         words(40,305,"%d scouts cleared     ·     +%d coins     ·     Best %06d"%[m.kills,m.earned,best],19,TEAL,false,880,HORIZONTAL_ALIGNMENT_CENTER)

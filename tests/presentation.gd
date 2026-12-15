@@ -44,6 +44,13 @@ func run_checks() -> void:
     tap(4,Vector2(911,40),true)
     check(game.m.mode==Model.Mode.PAUSE and game.fingers.is_empty(),"pause clears touches")
     await snap("journal")
+    tap(4,Vector2(451,460),true)
+    check(game.m.mode==Model.Mode.GUIDE,"open roster")
+    game.queue_redraw()
+    await process_frame
+    await snap("guide")
+    tap(4,Vector2(815,45),true)
+    check(game.m.mode==Model.Mode.PAUSE,"exit roster to pause")
     tap(4,Vector2(200,380),true)
     check(game.m.mode==Model.Mode.PLAY,"resume")
     game.m.mode=Model.Mode.SUPPLY
@@ -78,6 +85,10 @@ func run_checks() -> void:
     check(game.m.mode==Model.Mode.SUPPLY,"continue to chest")
     tap(4,Vector2(220,285),true)
     check(game.m.stage==1 and game.m.power==2,"supply card")
+    for slot in [0,6,10]:
+        tap(9,Vector2(604,488),true)
+        tap(9,Vector2(604,488),false)
+        check(game.inventory.equipped==slot and game.inventory.coins==10,"swap owned gear without debit")
     for kind in 4:
         var scout=game.m.spawn(kind,1)
         scout.x=[135,287,674,829][kind]
@@ -86,6 +97,14 @@ func run_checks() -> void:
     game.queue_redraw()
     await process_frame
     await snap("patrol")
+    tap(7,Vector2(228,466),true)
+    game.m.launch(game.m.x+53,64,-210,0)
+    for i in 3: await physics_frame
+    check(game.m.ducking,"touch crouch")
+    await snap("crouch")
+    tap(7,Vector2(228,466),false)
+    for i in 2: await physics_frame
+    check(not game.m.ducking,"release crouch")
     game.m.start_stage(3)
     game.m.stage_time=5
     game.m.invuln=0
@@ -103,17 +122,61 @@ func run_checks() -> void:
     check(game.inventory.coins==15,"bounty after purchases")
     game.pickups.clear()
     game.dust.clear()
+    var fx=game.knockout
+    for i in 4:
+        var rank:int=[0,4,5,9][i]
+        fx.burst([128,275,535,827][i],rank,1,Model.SCALE[rank],(-1 if i%2==0 else 1),
+            ["low","sweep","lift","slam"][i],0,game.rng)
+    for frame in 460: fx.tick(1.0/60)
+    check(fx.pieces.size()==40 and fx.moving==0 and fx.drops.is_empty(),"all eight layers settle per scout")
+    check(fx.splashes.size()>=50,"blood persists beyond five seconds")
+    game.m.x=410
+    game.queue_redraw()
+    await process_frame
+    await snap("settled")
+    game.m.mode=Model.Mode.SUPPLY
+    game.overlay_action(0)
+    check(fx.floors.size()==1 and fx.pieces.is_empty(),"bank arena on upgrade")
+    await RenderingServer.frame_post_draw
+    await RenderingServer.frame_post_draw
+    var original:Image=fx.floors[3].get_texture().get_image()
+    check(original.get_used_rect().size.x>450,"persistent surface populated")
+    game.m.start_stage(12)
+    game.m.stage_time=6
+    game.m.invuln=0
+    game.m.spawn_in=100
+    game.queue_redraw()
+    await process_frame
+    await snap("return")
+    fx.burst(852,7,-1,Model.SCALE[7],1,"sweep",0,game.rng)
+    fx.archive(game,3)
+    await RenderingServer.frame_post_draw
+    await RenderingServer.frame_post_draw
+    var updated:Image=fx.floors[3].get_texture().get_image()
+    var left:=Rect2i(0,0,320,112)
+    check(original.get_region(left).get_data()==updated.get_region(left).get_data(),"earlier remains survive a second visit")
+    check(original.get_data()!=updated.get_data(),"new remains accumulate on revisit")
+    check(fx.floors.size()==1,"constant texture count on revisit")
     for arena in range(3,9):
         game.m.start_stage(arena)
         game.m.stage_time=6
         game.m.invuln=0
         game.m.spawn_in=100
-        game.knockout.clear()
+        game.knockout.reset_motion()
         game.m.spawn(1,1).x=171
         game.m.spawn(2,-1).x=753
         game.queue_redraw()
         await process_frame
         await snap("map%d"%arena)
+    for visit in range(18):
+        var arena:int=visit%9
+        var profile:int=visit%10
+        fx.burst(480,profile,1,Model.SCALE[profile],1,"burst",0,game.rng)
+        fx.archive(game,arena)
+        await RenderingServer.frame_post_draw
+    check(fx.floors.size()==9,"two complete rotations allocate just nine floor textures")
+    for layer in fx.floors.values():
+        check(layer.size==Vector2i(960,112),"surface bounds")
     game.m.start_stage(2)
     game.m.mode=Model.Mode.SUPPLY
     game.queue_redraw()
@@ -122,6 +185,7 @@ func run_checks() -> void:
     game.m.mode=Model.Mode.LOST
     tap(4,Vector2(615,394),true)
     check(game.m.stage==0 and game.m.hp==7,"retry")
+    check(fx.floors.is_empty(),"new run clears old arenas")
     check(game.m.bag.coins==15 and game.m.bag.equipped==10,"retry keeps purchases")
     var loaded=ConfigFile.new()
     check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==15 and loaded.get_value("shop","equipped")=="glorp","persist the transaction")
