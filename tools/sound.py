@@ -6,7 +6,9 @@ out=Path(__file__).resolve().parents[1]/'game/audio'
 out.mkdir(exist_ok=True)
 specs={'cut':(.115,310,68,.65),'hit':(.15,130,50,.42),'jump':(.14,185,435,.03),
        'dash':(.20,410,115,.68),'hurt':(.29,179,66,.18),'chime':(.82,733,683,0),
-       'upgrade':(.59,296,592,0),'warning':(.35,106,89,.08),'fall':(.55,295,80,.11)}
+       'upgrade':(.59,296,592,0),'warning':(.35,106,89,.08),'fall':(.55,295,80,.11),
+       'coin':(.24,1050,1575,0),'saber':(.26,165,58,.06),'mower':(.17,75,54,.25),
+       'smash':(.28,157,40,.36)}
 rate=22050
 for idx,(name,(dur,a,b,n)) in enumerate(specs.items()):
     t=np.arange(int(dur*rate))/rate

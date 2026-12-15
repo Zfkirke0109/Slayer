@@ -20,7 +20,7 @@ public final class CampActivity extends Activity {
     private static final int INK = Color.rgb(15, 29, 32), CREAM = Color.rgb(247, 230, 193),
             AMBER = Color.rgb(253, 178, 105), PANEL = Color.rgb(27, 48, 49);
     private Stage stage;
-    private OpeningScene film;
+    private OpeningFilm film;
     private boolean intro, resumed, gles;
     private int position;
 
@@ -52,9 +52,13 @@ public final class CampActivity extends Activity {
         closeFilm();
         intro = true;
         stage.removeAllViews();
-        film = new OpeningScene(this, position, this::showMenu);
+        ImageView poster = new ImageView(this);
+        poster.setScaleType(ImageView.ScaleType.FIT_XY);
+        poster.setImageResource(R.drawable.scout_first);
+        film = new OpeningFilm(this, position, () -> poster.setVisibility(View.GONE), this::showMenu);
         stage.place(film, 0, 0, 960, 540, 0);
-        button("Skip opening  ›", 706, 425, 192, 54, false, v -> showMenu());
+        stage.place(poster, 0, 0, 960, 540, 0);
+        button("Skip opening", 776, 32, 146, 48, false, v -> showMenu());
         film.setActive(resumed);
     }
 
@@ -63,11 +67,11 @@ public final class CampActivity extends Activity {
         position = 0;
         closeFilm();
         stage.removeAllViews();
-        background(R.drawable.poster, "Timberwake III, The Hollow Bell");
-        button("Begin watch   ›", 63, 330, 249, 61, true, v -> startWatch());
+        background(R.drawable.poster, "Boy Scout Slayer");
+        button("Begin watch   ›", 65, 382, 249, 55, true, v -> startWatch());
         button(gles ? "Graphics  ·  GLES / ANGLE" : "Graphics  ·  Vulkan",
-                63, 404, 265, 52, false, v -> showGraphics());
-        button("Replay opening", 340, 404, 177, 52, false, v -> showOpening());
+                65, 452, 265, 50, false, v -> showGraphics());
+        button("Replay opening", 344, 452, 177, 50, false, v -> showOpening());
     }
 
     private void showGraphics() {

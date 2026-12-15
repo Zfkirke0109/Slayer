@@ -1,8 +1,29 @@
 extends RefCounted
 ## Fixed-step combat. Heights measure distance above the walkable ground.
-enum Mode { PLAY, PAUSE, SUPPLY, LOST, WON }
+enum Mode { PLAY, PAUSE, SUPPLY, LOST, WON, SHOP }
+const Armory = preload("res://scripts/armory.gd")
+const WINDUP = [.54, .72, .85, .92]
+var bag = Armory.new()
+var round_coins := 0
+var earned := 0
+var swing_time := .25
+var shop_return := Mode.SUPPLY
+
+func shop() -> void:
+    if mode in [Mode.SUPPLY,Mode.WON,Mode.LOST]:
+        shop_return = mode
+        mode = Mode.SHOP
+
+func leave_shop() -> void:
+    if mode == Mode.SHOP: mode = shop_return
+
+func buy(index:int) -> bool:
+    if mode != Mode.SHOP or not bag.purchase(index): return false
+    emit_cue("upgrade", x)
+    return true
+
 const NAMES = ["Lantern Clearing", "Blackwater Jetty", "Hollow Bell Tower"]
-const FOES = ["Wickrunner", "Snapjaw", "Chime moth", "The Hollow Bell"]
+const FOES = ["Trail Runner", "Quartermaster", "Signal Scout", "Patrol Captain"]
 const WAVES = [[0,0,1,0,1,0,1],[1,2,0,2,1,0,1,2],[0,1,2,0,3]]
 const SPEED = [69.0, 91.0, 57.0, 48.0]
 const HEALTH = [2, 3, 2, 19]
@@ -42,6 +63,7 @@ var hit_ids: Dictionary = {}
 var next_id := 1
 
 func start_stage(number: int) -> void:
+    round_coins = 0
     stage = number
     mode = Mode.PLAY
     x = 480.0
@@ -71,7 +93,7 @@ func emit_cue(kind: String, px: float, elevation: float=42.0) -> void:
 
 func spawn(kind: int, side: int) -> Dictionary:
     var foe = {"id":next_id, "kind":kind, "x":-32.0 if side==1 else 992.0,
-        "h":48.0 if kind==2 else 0.0, "hp":HEALTH[kind], "face":side,
+        "h":0.0, "hp":HEALTH[kind], "face":side,
         "phase":float(next_id)*1.7, "state":"chase", "timer":0.0, "flash":0.0, "stun":0.0}
     next_id += 1
     enemies.append(foe)
@@ -93,7 +115,7 @@ func evade() -> void:
 func attack() -> void:
     if mode!=Mode.PLAY or slash_cd>0.0: return
     if absf(walk_input)<0.15:
-        var closest := 121.0
+        var closest:float = bag.item().reach + 26.0
         for foe in enemies:
             var distance: float=absf(foe.x-x)
             if foe.hp>0 and distance<closest:
@@ -101,22 +123,37 @@ func attack() -> void:
                 closest=distance
     combo_step=(combo_step%3)+1 if chain_time>0.0 else 1
     chain_time=0.82
-    slash=0.32 if combo_step==3 else 0.25
-    slash_cd=0.39 if combo_step==3 else 0.27
+    slash_cd=bag.item().delay*(1.44 if combo_step==3 and bag.item().key!="mower" else 1.0)
+    swing_time=minf(slash_cd*.92,.41)
+    slash=swing_time
     hit_ids.clear()
     emit_cue("cut",x+35*facing,height+39)
 
 func strike() -> void:
-    var reach := 122.0 if combo_step==3 else 96.0
+    var gear:Dictionary=bag.item()
+    var finish:=combo_step==3
+    var reach:float=gear.reach+(26 if finish else 0)
+    var rear:float=reach if gear.key=="scythe" or (gear.key=="hammer" and finish) else 17.0
+    if gear.key=="storm" and finish: reach=265.0
+    if gear.key=="saber":
+        for shot in shots:
+            var distance:float=(shot.x-x)*facing
+            if shot.kind==0 and distance>=-12 and distance<=reach and absf(shot.h-height-40)<55:
+                shot.age=8.0
+                emit_cue("parry",shot.x,shot.h)
+        shots=shots.filter(func(shot): return shot.age<6.0)
     for foe in enemies:
         var along: float=(foe.x-x)*facing
-        if foe.hp<=0 or hit_ids.has(foe.id) or along< -17 or along>reach: continue
+        if foe.hp<=0 or hit_ids.has(foe.id) or along< -rear or along>reach: continue
         if absf(height+35.0-(foe.h+(56.0 if foe.kind==3 else 29.0)))>66.0: continue
         hit_ids[foe.id]=true
-        foe.hp-=power+(1 if combo_step==3 else 0)
+        foe.hp-=power+gear.bonus+(1 if finish else 0)
         foe.flash=0.13
         if foe.kind!=3:
-            foe.x=clampf(foe.x+facing*(30.0 if combo_step==3 else 15.0),-22,982)
+            var shove:=30.0 if finish else 15.0
+            if gear.key=="axe": shove+=26.0
+            if gear.key=="mower": shove=3.0
+            foe.x=clampf(foe.x+signf(foe.x-x)*shove,-22,982)
             foe.stun=0.19
             if foe.state=="tell": foe.state="chase"
         combo=combo+1 if combo_time>0 else 1
@@ -127,7 +164,11 @@ func strike() -> void:
             kills+=1
             stage_kills+=1
             score += [90,125,140,800][foe.kind]
-            emit_cue("down",foe.x,foe.h+28)
+            var reward:int=Armory.BOUNTY[foe.kind]
+            bag.coins+=reward
+            round_coins+=reward
+            earned+=reward
+            events.append(["down",foe.x,foe.h+58,reward])
 
 func damage(amount: int, origin: float) -> void:
     if invuln>0.0 or mode!=Mode.PLAY: return
@@ -162,7 +203,6 @@ func release_attack(e:Dictionary) -> void:
 func advance_foe(e:Dictionary, dt:float) -> void:
     e.flash=maxf(0,e.flash-dt)
     e.phase+=dt*(6.9 if e.kind==1 else 4.8)
-    if e.kind==2: e.h=57.0+sin(e.phase*.58)*15
     if e.stun>0:
         e.stun-=dt
         return
@@ -179,7 +219,7 @@ func advance_foe(e:Dictionary, dt:float) -> void:
         e.x+=e.face*SPEED[e.kind]*dt
     else:
         e.state="tell"
-        e.timer=[0.54,0.72,0.85,0.92][e.kind]
+        e.timer=WINDUP[e.kind]
         if e.kind==3: emit_cue("warning",e.x,54)
 
 func take_upgrade(choice:int) -> void:
@@ -212,7 +252,7 @@ func step(dt:float, move:float) -> void:
         if absf(walk_input)>0.15:
             if slash<=0: facing=1 if walk_input>0 else -1
             walk_phase+=dt*11*absf(walk_input)
-        x+=walk_input*(127 if slash>0 else 212)*dt
+        x+=walk_input*(127 if slash>0 and bag.item().key!="mower" else 212)*dt
     x=clampf(x,32,928)
     if height>0 or vy>0:
         vy-=1290.0*dt
@@ -220,7 +260,7 @@ func step(dt:float, move:float) -> void:
         if height==0.0: vy=0.0
     if slash>0:
         slash=maxf(0,slash-dt)
-        if slash>0.045 and slash<(0.28 if combo_step==3 else 0.22): strike()
+        if slash>swing_time*.13 and slash<swing_time*.88: strike()
     spawn_in-=dt
     if queue_index<WAVES[stage].size() and spawn_in<=0 and enemies.size()<3:
         var kind:int=WAVES[stage][queue_index]
@@ -245,4 +285,5 @@ func step(dt:float, move:float) -> void:
         shots.clear()
         score+=200+hp*25
         mode=Mode.WON if stage==2 else Mode.SUPPLY
+        if mode==Mode.SUPPLY: shop()
         emit_cue("chime",x)

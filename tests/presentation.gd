@@ -22,6 +22,7 @@ func snap(name:String) -> void:
         check(im.save_png(output+"/"+name+".png")==OK,"saved "+name)
 func run_checks() -> void:
     game=load("res://scenes/watch.tscn").instantiate()
+    game.save_path="user://qa-%d.cfg"%OS.get_process_id()
     root.add_child(game)
     await process_frame
     if game.m.mode==Model.Mode.PAUSE:game.toggle_pause()
@@ -46,11 +47,40 @@ func run_checks() -> void:
     tap(4,Vector2(200,380),true)
     check(game.m.mode==Model.Mode.PLAY,"resume")
     game.m.mode=Model.Mode.SUPPLY
+    game.m.shop()
+    game.inventory.coins=85
+    game.inventory.owned=["sword"]
+    game.inventory.equipped=0
+    game.m.round_coins=85
+    game.focus_shop()
+    tap(4,Vector2(101,410),true)
+    check(game.selection==6 and game.inventory.coins==85,"tap previews without purchase")
+    game.queue_redraw()
+    await process_frame
+    await snap("armory")
+    tap(4,Vector2(760,380),true)
+    check(game.inventory.coins==10 and game.inventory.equipped==6,"buy and equip mower")
+    tap(4,Vector2(760,380),true)
+    check(game.inventory.coins==10,"duplicate tap is free")
+    tap(4,Vector2(747,470),true)
+    check(game.m.mode==Model.Mode.SUPPLY,"continue to chest")
     tap(4,Vector2(220,285),true)
     check(game.m.stage==1 and game.m.power==2,"supply card")
+    for kind in 4:
+        var scout=game.m.spawn(kind,1)
+        scout.x=[135,287,674,829][kind]
+    game.m.stage_time=5
+    game.m.invuln=0
+    game.queue_redraw()
+    await process_frame
+    await snap("patrol")
     game.m.mode=Model.Mode.LOST
     tap(4,Vector2(615,394),true)
     check(game.m.stage==0 and game.m.hp==7,"retry")
+    check(game.m.bag.coins==10 and game.m.bag.equipped==6,"retry keeps purchases")
+    var loaded=ConfigFile.new()
+    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==10 and loaded.get_value("shop","equipped")=="mower","persist the transaction")
+    DirAccess.remove_absolute(game.save_path)
     print("Presentation: ",game.driver_line," | ",game.adapter_line," | ",failed," failures")
     game.queue_free()
     await process_frame
