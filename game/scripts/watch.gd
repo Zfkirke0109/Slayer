@@ -41,7 +41,10 @@ const CONTROLS = {
 const SUPPLIES = [Rect2(102,230,244,131),Rect2(358,230,244,131),Rect2(614,230,244,131)]
 const RETURN = Rect2(208,368,250,56)
 const AGAIN = Rect2(503,368,250,56)
-const GUIDE = Rect2(352,439,236,57)
+const GUIDE = Rect2(226,429,240,61)
+const MUSIC = Rect2(488,429,240,61)
+const BATTLE_DB := -11.0
+const CAMP_DB := -19.0
 const BACK = Rect2(743,22,183,49)
 const RESUME = Rect2(108,352,222,62)
 const SOUND = Rect2(351,352,238,62)
@@ -52,12 +55,15 @@ var selection:=0
 var pickups:Array=[]
 var swap_hint:=0.0
 var save_error:=false
+var leaving:=false
 var save_path:="user://watch.cfg"
 var fingers:Dictionary={}
 var mouse_action:=""
 var players:Array[AudioStreamPlayer]=[]
 var sound_slot:=0
 var muted:=false
+var music_muted:=false
+var music:=AudioStreamPlayer.new()
 var best:=0
 var dust:Array=[]
 var shake:=0.0
@@ -84,6 +90,13 @@ func _ready() -> void:
         inventory.restore(settings)
         best=int(settings.get_value("watch","best",0))
         muted=bool(settings.get_value("watch","muted",false))
+        # Respect the old single mute switch until a separate choice is saved.
+        music_muted=bool(settings.get_value("watch","music_muted",muted))
+    music.stream=preload("res://audio/blackthorn.ogg")
+    music.volume_db=BATTLE_DB
+    add_child(music)
+    music.play()
+    sync_music(0.0)
     for i in range(7):
         var voice=AudioStreamPlayer.new()
         add_child(voice)
@@ -116,6 +129,7 @@ func reset_watch() -> void:
 func save_settings() -> void:
     settings.set_value("watch","best",best)
     settings.set_value("watch","muted",muted)
+    settings.set_value("watch","music_muted",music_muted)
     inventory.write_to(settings)
     var status=settings.save(save_path+".tmp")
     if status==OK:
@@ -126,6 +140,15 @@ func commit_best() -> void:
     if m.score>best:
         best=m.score
         save_settings()
+
+# A dedicated player keeps the loop phase across hits, map changes and retries.
+func sync_music(dt:float) -> void:
+    var hold:bool=music_muted or m.mode in [Model.Mode.PAUSE,Model.Mode.GUIDE]
+    if music.stream_paused!=hold: music.stream_paused=hold
+    if hold: return
+    var level:=BATTLE_DB if m.mode==Model.Mode.PLAY else CAMP_DB
+    if music.volume_db!=level:
+        music.volume_db=move_toward(music.volume_db,level,dt*21.0)
 
 func cue(name:String) -> void:
     if name=="cut":
@@ -154,7 +177,11 @@ func consume_events() -> void:
             cue("coin")
             knockout.burst(e[1],e[4],e[5],Model.SCALE[e[4]],e[6],e[7],e[8],rng)
             cue("splat")
-            pickups.append({"p":Vector2(e[1],Model.GROUND-e[2]),"amount":e[3],"life":.87})
+            # Stack nearby payouts above the spray when one attack clears a group.
+            var pos:=Vector2(clampf(e[1]-17,27,880),Model.GROUND-e[2]-28)
+            for coin in pickups:
+                if absf(coin.p.x-pos.x)<84: pos.y=minf(pos.y,coin.p.y-29)
+            pickups.append({"p":pos,"amount":e[3],"life":.87})
             save_settings()
         elif name=="switch":
             cue("dash")
@@ -226,6 +253,7 @@ func _physics_process(dt:float) -> void:
             particle.life-=dt
         dust=dust.filter(func(p):return p.life>0)
     consume_events()
+    sync_music(dt)
     queue_redraw()
 
 func release_inputs() -> void:
@@ -242,8 +270,10 @@ func toggle_pause() -> void:
         release_inputs()
         commit_best()
     elif m.mode==Model.Mode.PAUSE: m.mode=Model.Mode.PLAY
+    sync_music(0.0)
 
 func _notification(what:int) -> void:
+    if leaving: return
     if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
         if m!=null and m.mode==Model.Mode.PLAY:
             toggle_pause()
@@ -251,7 +281,7 @@ func _notification(what:int) -> void:
         if m.mode==Model.Mode.PLAY or m.mode==Model.Mode.PAUSE: toggle_pause()
         elif m.mode==Model.Mode.GUIDE: overlay_action(0)
         elif m.mode==Model.Mode.SHOP: overlay_action(CONTINUE_ACTION)
-        else: get_tree().quit()
+        else: return_to_camp()
 
 func action_at(p:Vector2) -> String:
     for key in CONTROLS:
@@ -325,13 +355,16 @@ func overlay_action(i:int) -> void:
                     for p in players: p.stop()
                 else: cue("chime")
                 save_settings()
-            elif i==2: get_tree().quit()
+            elif i==2: return_to_camp()
             elif i==3: m.mode=Model.Mode.GUIDE
+            elif i==4:
+                music_muted=not music_muted
+                save_settings()
         Model.Mode.GUIDE:
             m.mode=Model.Mode.PAUSE
             overlay_choice=0
         Model.Mode.LOST:
-            if i==0: get_tree().quit()
+            if i==0: return_to_camp()
             elif i==1: reset_watch()
             elif i==2:
                 m.shop()
@@ -344,7 +377,7 @@ func overlay_tap(p:Vector2) -> void:
             for i in PAGE_SIZE: choices.append(card_rect(i))
             choices.append_array([BUY,CONTINUE,PREVIOUS_PAGE,NEXT_PAGE,ShopView.TRY_RECT])
         Model.Mode.SUPPLY: choices=SUPPLIES
-        Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE]
+        Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE,MUSIC]
         Model.Mode.GUIDE: choices=[BACK]
         Model.Mode.LOST: choices=[RETURN,AGAIN,OPEN_SHOP]
     for i in choices.size():
@@ -420,7 +453,7 @@ func _input(e:InputEvent) -> void:
         else:
             if key in [KEY_1,KEY_2,KEY_3]: overlay_action(key-KEY_1)
             elif key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
-                var count=4 if m.mode==Model.Mode.PAUSE else 3
+                var count=5 if m.mode==Model.Mode.PAUSE else 3
                 overlay_choice=posmod(overlay_choice+(-1 if key in [KEY_LEFT,KEY_A] else 1),count)
             elif key in [KEY_ENTER,KEY_SPACE]: overlay_action(overlay_choice)
     elif e is InputEventJoypadButton and e.pressed:
@@ -439,7 +472,7 @@ func _input(e:InputEvent) -> void:
             elif e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_Y]: act("swap")
             elif e.button_index in [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER]: act("dash")
         else:
-            var count=4 if m.mode==Model.Mode.PAUSE else 3
+            var count=5 if m.mode==Model.Mode.PAUSE else 3
             if e.button_index==JOY_BUTTON_DPAD_LEFT: overlay_choice=posmod(overlay_choice-1,count)
             elif e.button_index==JOY_BUTTON_DPAD_RIGHT: overlay_choice=(overlay_choice+1)%count
             elif e.button_index==JOY_BUTTON_A: overlay_action(overlay_choice)
@@ -627,9 +660,14 @@ func coin_mark(center:Vector2) -> void:
 func hud() -> void:
     for coin in pickups:
         var p:Vector2=coin.p
-        p.x=clampf(p.x,38,887)
         coin_mark(p)
-        words(p.x+15,p.y+6,"+%d"%coin.amount,18,PAPER,true)
+        var top_roll:bool=coin.amount==Armory.MAX_BOUNTY
+        if top_roll:
+            draw_arc(p,14+(1-coin.life)*9,0,TAU,22,Color(1,.79,.29,coin.life),2)
+        var amount:String="+%d"%coin.amount
+        var size:=21 if top_roll else 19
+        draw_string_outline(headline,p+Vector2(15,7),amount,HORIZONTAL_ALIGNMENT_LEFT,-1,size,6,INK)
+        words(p.x+15,p.y+7,amount,size,AMBER if top_roll else PAPER,true)
     box(Rect2(518,15,144,73),Color("#13272bee"),Color("#526d69"))
     coin_mark(Vector2(541,37))
     words(561,44,str(inventory.coins),20,AMBER,true)
@@ -718,14 +756,14 @@ func field_guide() -> void:
     words(354,53,"%d scouts  /  %d arenas"%[Model.RANK_NAMES.size(),Model.NAMES.size()],17,TEAL)
     button(BACK,"‹  Journal")
     for i in Model.RANK_NAMES.size():
-        var r:=Rect2(32+181*(i%5),93+209*floori(i/5.0),171,198)
-        var tone:=Color("#82c7fc") if i<3 else (AMBER if i>=8 else TEAL)
+        var r:=Rect2(32+181*(i%5),83+147*floori(i/5.0),171,138)
+        var tone:=Color("#82c7fc") if i<3 else (AMBER if i in [8,9] else TEAL)
         box(r,Color("#1a343b"),Color("#4d6b69"))
-        var base:=Vector2(r.get_center().x,r.position.y+129)
+        var base:=Vector2(r.get_center().x,r.position.y+90)
         draw_line(base+Vector2(-40,2),base+Vector2(40,2),Color("#0c2328"),4)
-        patrol_actor(i,[0,1,7,0,7,0,1,0,7,0][i],base,1 if i%5<3 else -1,Model.SCALE[i]*1.1)
-        words(r.position.x,r.position.y+156,Model.RANK_NAMES[i],19,PAPER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-        words(r.position.x,r.position.y+180,Model.TRAITS[i],16,tone,false,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+        patrol_actor(i,[0,1,7][i%3],base,1 if i%5<3 else -1,Model.SCALE[i]*.78)
+        words(r.position.x,r.position.y+111,Model.RANK_NAMES[i],17,PAPER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+        words(r.position.x,r.position.y+129,Model.TRAITS[i],14,tone,false,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
 func overlay() -> void:
     if m.mode==Model.Mode.GUIDE:
@@ -765,9 +803,11 @@ func overlay() -> void:
         words(32,286,gpu,16,PAPER,false,896,HORIZONTAL_ALIGNMENT_CENTER)
         words(32,315,"%d FPS   ·   Best %06d"%[fps_sample,best],17,TEAL,false,896,HORIZONTAL_ALIGNMENT_CENTER)
         button(RESUME,"Resume",overlay_choice==0)
-        button(SOUND,"Sound off" if muted else "Sound on",overlay_choice==1)
+        button(SOUND,"Effects off" if muted else "Effects on",overlay_choice==1)
         button(CAMP,"Return to camp",overlay_choice==2)
         button(GUIDE,"Patrol field guide",overlay_choice==3)
+        button(MUSIC,"Music off" if music_muted else "Music on",overlay_choice==4)
+        words(100,517,"Blackthorn March",15,TEAL,false,760,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(40,266,"%06d"%m.score,40,AMBER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
         words(40,305,"%d scouts cleared     ·     +%d coins     ·     Best %06d"%[m.kills,m.earned,best],19,TEAL,false,880,HORIZONTAL_ALIGNMENT_CENTER)
@@ -785,7 +825,23 @@ func _draw() -> void:
     hud()
     if m.mode!=Model.Mode.PLAY: overlay()
 
+func return_to_camp() -> void:
+    if leaving: return
+    leaving=true
+    set_process_input(false)
+    set_physics_process(false)
+    release_inputs()
+    stop_audio()
+    # Let the mixer release active and paused streams before shutting down Godot.
+    await get_tree().create_timer(.18).timeout
+    get_tree().quit()
+
 func _exit_tree() -> void:
+    stop_audio()
+
+func stop_audio() -> void:
+    music.stop()
+    music.stream=null
     for voice in players:
         if is_instance_valid(voice):
             voice.stop()

@@ -25,10 +25,17 @@ const ITEMS = [
 # Pages use stable catalog slots. Originals and their two offshoots share page two.
 const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16]]
 const LEGACY_PAIRS={"silicone":["spring","prism"],"glorp":["claw","comet"]}
-const BOUNTY = [5, 7, 9, 30]
+const MIN_BOUNTY := 30
+const MAX_BOUNTY := 100
+# Keep rewards independent of visual effects, audio and the seeded wave generator.
+var bounty_rng := RandomNumberGenerator.new()
 var coins := 0
 var owned := ["sword"]
 var equipped := 0
+
+func bounty(kind:int) -> int:
+    if kind==3: return MAX_BOUNTY
+    return bounty_rng.randi_range(MIN_BOUNTY,MAX_BOUNTY)
 
 func item() -> Dictionary:
     return ITEMS[equipped]

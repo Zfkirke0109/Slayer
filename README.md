@@ -1,6 +1,10 @@
-# Boy Scout Slayer · 1.5.0
+# Boy Scout Slayer · 1.6.0
 
 Play a black-armored knight in an original side-view arcade brawler. The game features fictional scout patrols, cartoon blood, dismemberment and profanity. The solo armory includes two adult novelty collectibles. The opening uses the same illustrated characters as the game. At 7.02 seconds the camera cuts from the campfire to the knight drawing a sword. Choose **Skip opening** or **Replay opening** at camp.
+
+## New in 1.6.0
+
+Each regular knockout pays **30–100 coins** and each Eagle Scout pays **100**. Five new patrol members bring the roster to 15. Hits leave longer sprays, airborne trails and fresh splashes on landing. **Blackthorn March** plays during combat.
 
 ## Endless rounds
 
@@ -12,20 +16,20 @@ The first round retains the original timing. Patrol movement increases by two pe
 
 ### Patrol field guide
 
-Pause and open **Patrol field guide** to see the ten original designs. The blue-uniformed Wolf, Bear and Webelos Cubs form the younger patrol. The teen patrol includes Tenderfoot, Second Class, First Class, Star, Life and two Eagle Scouts. The same character artwork appears in the campfire opening and during combat.
+Pause and open **Patrol field guide** to see all 15 designs. The blue-uniformed Wolf, Bear and Webelos Cubs form the younger patrol. The teen patrol includes Tenderfoot, Second Class, First Class, Star, Life and two Eagle Scouts. The five new specialists join the original patrols in battle. The campfire opening retains the original cast and timing.
 
 | Role | Patrol | Coins |
 |---|---|---:|
-| Trail Runner | Wolf Cub, Tenderfoot, Star Scout | 5 |
-| Quartermaster | Bear Cub, Second Class, Life Scout | 7 |
-| Signal Scout | Webelos Cub, First Class | 9 |
-| Captain | Eagle Scout, Red Ridge or Blue Peak | 30 |
+| Trail Runner | Wolf Cub, Trail Courier, Tenderfoot, Star Scout, Alpine Scout | 30–100 |
+| Quartermaster | Bear Cub, River Scout, Second Class, Life Scout | 30–100 |
+| Signal Scout | Webelos Cub, Night Lookout, First Class, Beekeeper | 30–100 |
+| Captain | Eagle Scout, Red Ridge or Blue Peak | 100 |
 
-Patrols enter in pairs from opposite sides. Watch for the Star Scout's short leap, faster First Class flares and Blue Peak's faster ground wave.
+Patrols enter in pairs from opposite sides. The winged cap marks a sprinting Trail Courier. The Alpine Scout vaults higher than a Star Scout. The River Scout charges from farther away than other quartermasters. Duck under the Night Lookout’s fast flare and hold the crouch for both of the Beekeeper’s flares.
 
 ### What stays on the battlefield
 
-Low hits, sweeps, rising strikes, slams and bursts have different impact animations. Each scout has eight independently moving layers. The scene keeps the settled pieces and blood marks when you leave for the armory and when you revisit that map in the same run. Starting a new run or leaving the game resets the arena surfaces.
+Low hits, sweeps, rising strikes, slams and bursts have different impact animations. Each scout has eight independently moving layers. Drops follow the moving pieces, which kick up a second splash and leave streaks in the direction of travel. The scene keeps the settled pieces and blood marks when you leave for the armory and when you revisit that map in the same run. Starting a new run or leaving the game resets the arena surfaces.
 
 The renderer draws settled artwork to a 960 × 112 strip for each visited arena. Later visits add to the same strip. This bounds the number of persistent surfaces at nine and lets the game release the motion data once everything lands.
 
@@ -41,11 +45,15 @@ Hold **Cut** for a three-hit combo. Hold **Duck** to dodge high flares and strik
 | Keyboard | A / D or arrows | W / Up | S / Down | Space / J | K | Q / E | Esc / P |
 | Gamepad | Left stick / D-pad | A | Down | X | B / RB | LB / Y | Start |
 
-Use **Swap** to cycle through owned gear in a fight. The keyboard number keys 1–9 and 0 select owned items on the first page directly. Z through M are shortcuts for slots 1–7. A switch during a swing or dash takes effect after that action. Your best score, wallet, unlocks, equipped item and audio preference are saved locally.
+Use **Swap** to cycle through owned gear in a fight. The keyboard number keys 1–9 and 0 select owned items on the first page directly. Z through M are shortcuts for slots 1–7. A switch during a swing or dash takes effect after that action. Your best score, wallet, unlocks, equipped item and audio preferences are saved locally.
+
+### Music
+
+**Blackthorn March** is a 64-second original loop at 120 BPM. It combines synthesized lute, bowed strings, bells, choir and drums. The track softens in the armory and supply chest. Pause to switch **Music** and **Effects** independently. Opening the journal or field guide pauses the song. If you muted a previous release, both switches start off.
 
 ## Camp armory
 
-The first round earns 41 coins. Score and coins accrue at about half the 1.2.0 rate and the original paid items cost 100 times as much. Earned coins, unlocked items and the equipped item carry over across retries and game restarts. Updating in place from 1.2–1.4 keeps balances and unlocks. The 1.3 and 1.4 releases shared two save keys. Each old purchase unlocks both the original collectible and its redesign at no charge. If you had one of those items equipped, the corresponding 1.4 redesign stays equipped. New purchases unlock individual items.
+The first round earns 210–700 coins. A full run through round three earns 670–2,000 before purchases. Every integer from 30 to 100 is equally likely for a regular scout. Nearby payouts stack on screen and a gold ring marks a 100-coin reward. Score and prices stay at 1.5.0 values. Earned coins, unlocked items and the equipped item carry over across retries and game restarts. Updating in place from 1.2–1.5 keeps balances and unlocks. The 1.3 and 1.4 releases shared two save keys. Each old purchase unlocks both the original collectible and its redesign at no charge. If you had one of those items equipped, the corresponding 1.4 redesign stays equipped. New purchases unlock individual items.
 
 The second page displays both originals alongside the Spring Hammer and Alien Claw. Tap the practice gong, press T or use gamepad X to try a swing, including on locked items. The knight can practice alone with the original 1.3 names and artwork. The two collectibles use different names and fantasy artwork in the arena. The combat display and the armory have separate render paths.
 
@@ -99,7 +107,7 @@ Use Godot **4.7.2 stable**, JDK 17, Android SDK Platform 36, Android SDK Build T
 
 For a release artifact, run `./tools/build.sh release` and sign the unsigned APK with your own Android signing key. Android requires the same certificate for an in-place update. Keep your signing key private. A locally signed development build may require uninstalling a differently signed copy first, which clears its scores.
 
-Version 1.5.0 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
+Version 1.6.0 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
 
 The native launcher plays the bundled MP4. It stores only the selected graphics preference and starts a private Godot activity in a separate process. The Godot project contains the combat simulation, touch input, presentation, original sprite atlas and sounds. Open `game/project.godot` in Godot to edit or play the arena directly. The Android opener and graphics picker are native Android screens.
 
@@ -113,7 +121,7 @@ godot --path game --rendering-method mobile --script ../tests/presentation.gd
 godot --path game --rendering-method gl_compatibility --script ../tests/presentation.gd
 ```
 
-The combat suite plays the first three rounds with normal inputs. It checks the catalog, paired unlock migration, independent purchases, the first 200 rounds of pacing, bounties, claw extension and orb impacts, buff caps, rank rotation, mid-swing swaps, crouching, a 23-enemy debris stress test, 160 simulated round transitions and wave generation at round one million. The presentation suite checks simultaneous touch input, pause, the field guide, both shop pages, the practice gong, arena forms, save and retry, and the supply chest. It compares rendered pixels before and after a second visit and checks two full rotations of the nine arenas. Pass `-- --screens=/absolute/output/directory` after the presentation script to save screenshots in an existing directory. The OpenGL test uses the host's configured driver. Check the adapter string to identify ANGLE.
+The combat suite plays the first three rounds with normal inputs. It checks the catalog, paired unlock migration, independent purchases, the first 200 rounds of pacing, all 71 possible coin values, single payouts, claw extension and orb impacts, buff caps, rank rotation, mid-swing swaps, crouching, a 23-enemy debris stress test, 160 simulated round transitions and wave generation at round one million. The presentation suite checks simultaneous touch input, pause, the music loop, separate mute settings, stacked pickups, the field guide, both shop pages, the practice gong, arena forms, save and retry, and the supply chest. It compares rendered pixels before and after a second visit and checks two full rotations of the nine arenas. Pass `-- --screens=/absolute/output/directory` after the presentation script to save screenshots in an existing directory. The OpenGL test uses the host's configured driver. Check the adapter string to identify ANGLE.
 
 ## Art and audio
 
@@ -123,9 +131,12 @@ All runtime assets are checked in. To regenerate the artwork and effects, instal
 python tools/illustrate.py
 python tools/frontiers.py
 python tools/sound.py
+python tools/music.py
 python tools/opening/gear.py
 mkdir -p /tmp/slayer-film
 python tools/opening/film.py /tmp/slayer-film
 ```
+
+To render a standalone track with a closing chord, pass an MP3 path to the music script, for example `python tools/music.py /tmp/Blackthorn-March.mp3`. The game uses the looping Ogg Vorbis export in `game/audio`.
 
 The original recording lives in `art-source/dialogue.m4a`. The mix lowers the voice by two semitones and adds short reflections, fire and blade sounds. The APK includes the finished film. Godot and font notices are in `android/app/src/main/assets/licenses/`.

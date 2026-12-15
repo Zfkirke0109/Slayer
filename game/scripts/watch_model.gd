@@ -78,14 +78,18 @@ func make_wave(number:int) -> Array:
     if number%3==2: lineup.append(3)
     return lineup
 
-# A role sets the bounty. The individual patrol member sets the uniform, silhouette and gait.
+# A role sets health and attack type. Each profile has its own uniform, gait and movement.
 const RANK_NAMES = ["Wolf Cub", "Bear Cub", "Webelos Cub", "Tenderfoot", "Second Class",
-    "First Class", "Star Scout", "Life Scout", "Eagle Scout", "Eagle Scout"]
+    "First Class", "Star Scout", "Life Scout", "Eagle Scout", "Eagle Scout",
+    "Trail Courier", "Alpine Scout", "River Scout", "Night Lookout", "Beekeeper"]
 const TRAITS = ["Quick rush", "Pack charge", "High flare", "Staff rush", "Long charge",
-    "Fast flare", "Leaping rush", "Heavy charge", "Red Ridge", "Blue Peak"]
-const SCALE = [.77,.82,.84,.93,1.0,.98,1.02,1.05,1.17,1.17]
-const GAIT = [1.24,1.09,1.13,1.06,1.0,1.11,1.27,.94,1.0,1.12]
-const ROSTER = [[0,3,6],[1,4,7],[2,5],[8,9]]
+    "Fast flare", "Leaping rush", "Heavy charge", "Red Ridge", "Blue Peak",
+    "Sprint", "High vault", "Paddle charge", "Swift flare", "Twin flares"]
+const SCALE = [.77,.82,.84,.93,1.0,.98,1.02,1.05,1.17,1.17,.92,1.01,1.04,.96,1.03]
+const GAIT = [1.24,1.09,1.13,1.06,1.0,1.11,1.27,.94,1.0,1.12,1.46,1.02,.91,1.15,.92]
+const ROSTER = [[0,10,3,6,11],[1,12,4,7],[2,13,5,14],[8,9]]
+const RUSH = [15,26,0,11,38,0,32,29,0,0,24,51,48,0,0]
+const VAULT = {6:24.0,11:41.0}
 const FOES = ["Trail Runner", "Quartermaster", "Signal Scout", "Eagle Scout"]
 const WAVES = [[0,0,1,0,1,0,1],[1,2,0,2,1,0,1,2],[0,1,2,0,3]]
 const SPEED = [69.0, 91.0, 57.0, 48.0]
@@ -319,7 +323,7 @@ func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
     stage_kills+=1
     if lifesteal and kills%5==0: hp=mini(max_hp,hp+1)
     score+=[45,62,70,400][foe.kind]
-    var reward:int=Armory.BOUNTY[foe.kind]
+    var reward:int=bag.bounty(foe.kind)
     bag.coins+=reward
     round_coins+=reward
     earned+=reward
@@ -370,7 +374,11 @@ func launch(px:float, h:float, speed:float, kind:int) -> void:
 func release_attack(e:Dictionary) -> void:
     match int(e.kind):
         2:
-            launch(e.x+e.face*12,64.0,(252 if e.profile==5 else 208)*e.face,0)
+            var speed:int={5:252,13:296,14:184}.get(e.profile,208)
+            launch(e.x+e.face*12,64.0,speed*e.face,0)
+            if e.profile==14:
+                # A staggered pair that can both be ducked.
+                launch(e.x,74.0,146*e.face,0)
         3:
             var speed:int=270 if e.profile==9 else 235
             launch(e.x,8,-speed,1)
@@ -378,7 +386,7 @@ func release_attack(e:Dictionary) -> void:
             if absf(x-e.x)<65 and height<48: damage(2,e.x)
             emit_cue("slam",e.x,2)
         _:
-            var rush:int=[15,26,0,11,38,0,32,29][e.profile]
+            var rush:int=RUSH[e.profile]
             e.x=clampf(e.x+e.face*rush,0,960)
             e.h=0.0
             if absf(x-e.x)<66 and height<57: damage(1,e.x)
@@ -398,8 +406,8 @@ func advance_foe(e:Dictionary, dt:float) -> void:
         return
     if e.state!="chase":
         e.timer-=dt
-        if e.profile==6 and e.state=="tell":
-            e.h=24*sin(PI*clampf(1.0-e.timer/windup(0),0,1))
+        if VAULT.has(e.profile) and e.state=="tell":
+            e.h=VAULT[e.profile]*sin(PI*clampf(1.0-e.timer/windup(0),0,1))
         if e.timer<=0:
             if e.state=="tell": release_attack(e)
             else: e.state="chase"
@@ -407,7 +415,9 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     var gap:float=x-e.x
     e.face=1 if gap>=0 else -1
     var target:float=[42.0,57.0,212.0,155.0][e.kind]
-    if e.profile==6: target=78.0
+    if VAULT.has(e.profile): target=46.0+RUSH[e.profile]
+    elif e.profile==12: target=90.0
+    elif e.profile==13: target=256.0
     if absf(gap)>target or e.x<8 or e.x>952:
         e.x+=e.face*SPEED[e.kind]*GAIT[e.profile]*dt*(1.0+tempo)
     else:

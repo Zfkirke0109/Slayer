@@ -63,8 +63,21 @@ func _initialize() -> void:
     m.enemies.clear()
     ticks(m,100)
     check(m.mode==M.Mode.SHOP,"open shop on wave clear")
-    check(m.bag.coins==7 and m.earned==7,"quartermaster bounty exactly once")
-    check(not m.buy(8) and m.bag.coins==7,"reject unaffordable item")
+    var roll:int=m.bag.coins
+    check(roll>=30 and roll<=100 and m.earned==roll and m.round_coins==roll,"one quartermaster bounty")
+    m.deal_hit(e,999)
+    check(m.bag.coins==roll and m.kills==1,"a second hit on a defeated target never pays")
+    check(not m.buy(8) and m.bag.coins==roll,"reject unaffordable item")
+    var sampler=M.Armory.new()
+    sampler.bounty_rng.seed=198302
+    for kind in 3:
+        var values:Dictionary={}
+        for trial in 1200: values[sampler.bounty(kind)]=true
+        check(values.size()==71 and values.keys().min()==30 and values.keys().max()==100,"full inclusive coin range")
+    var captains=M.new()
+    captains.start_stage(2)
+    captains.deal_hit(captains.spawn(3,1),999)
+    check(captains.bag.coins==100 and captains.events.back()[3]==100,"full captain reward and pickup")
     m.bag.coins=7510
     check(m.buy(6) and m.bag.coins==10,"mower costs 7500")
     check(m.buy(0) and m.buy(6) and m.bag.coins==10,"switching costs nothing")
@@ -120,7 +133,7 @@ func _initialize() -> void:
     run.start_stage(0)
     for frame in 30000:
         if run.mode==M.Mode.SHOP:
-            if run.stage==0:check(run.bag.coins==41,"first stage wallet")
+            if run.stage==0:check(run.bag.coins>=210 and run.bag.coins<=700 and run.round_coins==run.bag.coins,"first stage wallet")
             if run.stage==2: break
             run.leave_shop()
         if run.mode==M.Mode.SUPPLY:run.take_upgrade(0)
@@ -139,7 +152,7 @@ func _initialize() -> void:
         run.step(1.0/60,move)
         run.events.clear()
     check(run.mode==M.Mode.SHOP and run.kills==20,"complete all three watches with normal inputs")
-    check(run.earned==155 and run.bag.coins==run.earned,"all bounties including captain")
+    check(run.earned>=670 and run.earned<=2000 and run.bag.coins==run.earned,"all bounties including captain")
     for i in M.Armory.ITEMS.size():
         var demo=M.new()
         demo.mode=M.Mode.SUPPLY
@@ -340,7 +353,29 @@ func _initialize() -> void:
             seen[scout.profile]=true
             check(scout.profile in M.ROSTER[role],"uniform matches role")
             if role==3: check(scout.profile==(8 if number==2 else 9),"alternating eagles")
-    check(seen.size()==10,"all ten uniforms occur naturally")
+    check(seen.size()==15 and seen.size()==M.RANK_NAMES.size(),"all fifteen uniforms occur naturally")
+    for role in M.ROSTER.size():
+        for profile in M.ROSTER[role]:
+            var trial=M.new()
+            trial.start_stage(0)
+            var enemy=trial.spawn(role,1)
+            enemy.x=trial.x-42
+            enemy.profile=profile
+            trial.advance_foe(enemy,1.0/60)
+            check(enemy.state=="tell","every profile signals its attack")
+            trial.advance_foe(enemy,trial.windup(role)*.5)
+            if profile==11: check(enemy.h>40,"alpine vault")
+            trial.advance_foe(enemy,trial.windup(role)*.51)
+            check(enemy.state=="recover" and enemy.h==0,"every profile completes an attack")
+            if profile==12: check(enemy.x==trial.x+6,"river charge")
+            if profile==13: check(trial.shots[0].v==296,"lookout flare velocity")
+            if profile==14:
+                check(trial.shots.size()==2 and trial.shots[0].v>trial.shots[1].v,"staggered flares")
+                trial.invuln=0
+                trial.spawn_in=20
+                trial.crouch(true)
+                ticks(trial,27)
+                check(trial.hp==7,"both beekeeper flares can be ducked")
     var guard=M.new()
     guard.start_stage(0)
     guard.invuln=0
@@ -398,8 +433,20 @@ func _initialize() -> void:
     var fx=preload("res://scripts/knockout.gd").new()
     var seeded=RandomNumberGenerator.new()
     seeded.seed=145
+    fx.burst(450,11,1,M.SCALE[11],1,"lift",0,seeded)
+    var initial:int=fx.drops.size()
+    for i in 6: fx.tick(1.0/60)
+    check(initial>=54 and fx.drops.size()>initial,"moving pieces shed fresh droplets")
+    var landed:=false
+    for i in 120:
+        var stains_before:int=fx.splashes.size()
+        fx.tick(1.0/60)
+        if fx.splashes.size()>stains_before and fx.pieces[2].bounces>0:
+            landed=true
+    check(landed and fx.splashes.size()>30,"landing adds stains after the first burst")
+    fx.clear()
     for i in range(23):
-        var id:int=i%10
+        var id:int=i%M.RANK_NAMES.size()
         fx.burst(5 if i%2 else 955,id,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
     for i in 480: fx.tick(1.0/60)
     check(fx.pieces.size()==23*8 and fx.moving==0 and fx.drops.is_empty(),"whole maximum wave remains after timers")

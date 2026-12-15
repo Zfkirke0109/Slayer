@@ -26,6 +26,11 @@ func run_checks() -> void:
     root.add_child(game)
     await process_frame
     if game.m.mode==Model.Mode.PAUSE:game.toggle_pause()
+    check(game.music.playing and game.music.stream.loop and not game.music_muted,"looping music in battle")
+    check(absf(game.music.stream.get_length()-64)<.05,"32 bars at 120 bpm")
+    check(game.PATROL.get_height()==192*Model.RANK_NAMES.size(),"all animated ranks")
+    check(game.Knockout.PARTS.get_height()==160*Model.RANK_NAMES.size(),"all breakaway ranks")
+    game.music.seek(63.92)
     tap(1,Vector2(153,475),true)
     tap(2,Vector2(889,465),true)
     for i in 8:await physics_frame
@@ -40,9 +45,21 @@ func run_checks() -> void:
     tap(4,Vector2(889,465),true)
     for i in 7:await physics_frame
     tap(4,Vector2(889,465),false)
+    check(game.music.playing and game.music.get_playback_position()<60,"song continues across the loop point")
     await snap("battle")
     tap(4,Vector2(911,40),true)
     check(game.m.mode==Model.Mode.PAUSE and game.fingers.is_empty(),"pause clears touches")
+    check(game.music.stream_paused,"pause freezes music")
+    tap(4,game.MUSIC.get_center(),true)
+    var preferences:=ConfigFile.new()
+    check(preferences.load(game.save_path)==OK and preferences.get_value("watch","music_muted",false) and not game.muted,"separate music preference saved")
+    tap(4,game.RESUME.get_center(),true)
+    check(game.music.stream_paused,"stay muted in combat")
+    game.toggle_pause()
+    tap(4,game.MUSIC.get_center(),true)
+    tap(4,game.SOUND.get_center(),true)
+    check(not game.music_muted and game.muted,"independent effects switch")
+    tap(4,game.SOUND.get_center(),true)
     await snap("journal")
     tap(4,Vector2(451,460),true)
     check(game.m.mode==Model.Mode.GUIDE,"open roster")
@@ -52,13 +69,15 @@ func run_checks() -> void:
     tap(4,Vector2(815,45),true)
     check(game.m.mode==Model.Mode.PAUSE,"exit roster to pause")
     tap(4,Vector2(200,380),true)
-    check(game.m.mode==Model.Mode.PLAY,"resume")
+    check(game.m.mode==Model.Mode.PLAY and not game.music.stream_paused,"resume music and play")
     game.m.mode=Model.Mode.SUPPLY
     game.m.shop()
     game.inventory.coins=16510
     game.inventory.owned=["sword"]
     game.inventory.equipped=0
-    game.m.round_coins=41
+    game.m.round_coins=458
+    for tick in 27: await physics_frame
+    check(game.music.volume_db==game.CAMP_DB,"quieter armory music")
     game.focus_shop()
     tap(4,Vector2(108,384),true)
     check(game.selection==6 and game.inventory.coins==16510,"tap previews without purchase")
@@ -140,17 +159,19 @@ func run_checks() -> void:
     for frame in 8: await physics_frame
     check(not game.knockout.pieces.is_empty() and not game.knockout.drops.is_empty(),"knockout animation")
     await snap("knockout")
-    check(game.inventory.coins==15,"bounty after purchases")
+    var wallet:int=game.inventory.coins
+    check(wallet>=40 and wallet<=110 and wallet==10+game.m.round_coins,"bounty after purchases")
+    check(not game.pickups.is_empty() and game.pickups.back().amount==wallet-10,"visible reward matches wallet")
     game.pickups.clear()
     game.dust.clear()
     var fx=game.knockout
     for i in 4:
-        var rank:int=[0,4,5,9][i]
+        var rank:int=[10,12,13,14][i]
         fx.burst([128,275,535,827][i],rank,1,Model.SCALE[rank],(-1 if i%2==0 else 1),
             ["low","sweep","lift","slam"][i],0,game.rng)
     for frame in 460: fx.tick(1.0/60)
     check(fx.pieces.size()==40 and fx.moving==0 and fx.drops.is_empty(),"all eight layers settle per scout")
-    check(fx.splashes.size()>=50,"blood persists beyond five seconds")
+    check(fx.splashes.size()>=140,"blood persists beyond five seconds")
     game.m.x=410
     game.queue_redraw()
     await process_frame
@@ -191,7 +212,7 @@ func run_checks() -> void:
         await snap("map%d"%arena)
     for visit in range(18):
         var arena:int=visit%9
-        var profile:int=visit%10
+        var profile:int=visit%Model.RANK_NAMES.size()
         fx.burst(480,profile,1,Model.SCALE[profile],1,"burst",0,game.rng)
         fx.archive(game,arena)
         await RenderingServer.frame_post_draw
@@ -207,9 +228,9 @@ func run_checks() -> void:
     tap(4,Vector2(615,394),true)
     check(game.m.stage==0 and game.m.hp==7,"retry")
     check(fx.floors.is_empty(),"new run clears old arenas")
-    check(game.m.bag.coins==15 and game.m.bag.equipped==10,"retry keeps purchases")
+    check(game.m.bag.coins==wallet and game.m.bag.equipped==10,"retry keeps purchases")
     var loaded=ConfigFile.new()
-    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==15 and loaded.get_value("shop","equipped")=="claw","persist the transaction")
+    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==wallet and loaded.get_value("shop","equipped")=="claw","persist the transaction")
     game.inventory.coins=11000
     game.m.mode=Model.Mode.SUPPLY
     game.m.shop()
@@ -236,10 +257,38 @@ func run_checks() -> void:
     check(game.m.cycle_owned(-1) and game.m.cycle_owned(-1) and game.inventory.item().name=="Prism Fan","reverse cycling maps inventory to arena gear")
     await process_frame
     await snap("fan")
+    game.pickups.clear()
+    game.m.events.clear()
+    var balance:int=game.inventory.coins
+    for role in [0,1,3]:
+        var new_foe=game.m.spawn(role,1)
+        new_foe.x=520
+        game.m.deal_hit(new_foe,200)
+        game.m.deal_hit(new_foe,200)
+    game.consume_events()
+    check(game.pickups.size()==3 and game.pickups[2].amount==100,"one payout per defeat in a group")
+    for i in 3:
+        balance+=game.pickups[i].amount
+        if i>0: check(game.pickups[i].p.y<=game.pickups[i-1].p.y-28,"stack simultaneous rewards")
+    check(game.inventory.coins==balance,"multi-hit pickups match saved total")
+    await process_frame
+    await snap("payouts")
+    var legacy:=ConfigFile.new()
+    legacy.set_value("watch","muted",true)
+    legacy.save(game.save_path)
+    var old_save=load("res://scenes/watch.tscn").instantiate()
+    old_save.save_path=game.save_path
+    root.add_child(old_save)
+    check(old_save.muted and old_save.music_muted and old_save.music.stream_paused,"respect previous audio mute")
+    old_save.queue_free()
+    game.toggle_pause()
     DirAccess.remove_absolute(game.save_path)
     print("Presentation: ",game.driver_line," | ",game.adapter_line," | ",failed," failures")
+    if failed==0:
+        tap(4,game.CAMP.get_center(),true)
+        await create_timer(2.0).timeout
+        printerr("FAIL: return to camp timed out")
     game.queue_free()
     await process_frame
-    # The threaded audio mix releases active WAV playbacks after the scene is removed.
-    await create_timer(0.45).timeout
-    quit(1 if failed else 0)
+    await create_timer(.45).timeout
+    quit(1)

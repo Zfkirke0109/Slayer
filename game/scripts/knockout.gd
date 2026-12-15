@@ -15,6 +15,7 @@ var drops:Array=[]
 var splashes:Array=[]
 var floors:Dictionary={}
 var moving:=0
+var elapsed:=0.0
 
 # Draw only the new impressions once as the motion settles. Retaining the color buffer
 # means re-entry never needs to replay a history of previous rounds or read GPU pixels.
@@ -59,6 +60,7 @@ func reset_motion() -> void:
     drops=[]
     splashes=[]
     moving=0
+    elapsed=0.0
 
 func clear() -> void:
     reset_motion()
@@ -93,28 +95,55 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         var floor_y:float=GROUND+7-RADII[i]*size+rng.randf_range(-3.5,4)
         pieces.append({"p":Vector2(x,GROUND-elevation)+delta,"v":vel,"angle":0.0,"spin":spin,
             "slot":i,"floor":floor_y,"rest":false,"target":target_angle,"bounces":0,
+            "drips":5 if i in [0,2,5,6] else 0,"next":elapsed+.045+i*.005,
             "source":Rect2(160*i,160*profile,160,160),"size":Vector2(face,1)*size})
         moving+=1
     var height:float=19.0 if motion=="low" else 46.0
-    for i in (56 if motion=="burst" else 38):
-        var vel:=Vector2(rng.randf_range(-211,211)+direction*impulse.x*.8,
+    var origin:=Vector2(x,GROUND-elevation-height)
+    # A tight directional fan over a wider scatter. Finishers scatter on both sides.
+    var count:=82 if motion=="burst" else 54
+    for i in count:
+        var vel:=Vector2(rng.randf_range(-222,222)+direction*impulse.x*.81,
             impulse.y*rng.randf_range(.27,1.24)+rng.randf_range(-75,95))
-        drops.append({"p":Vector2(x,GROUND-elevation-height+rng.randf_range(-18,9)),
-            "v":vel,"radius":rng.randf_range(1.2,3.8),"color":REDS[i%4],"stain":i%4==0})
-    pool(x,GROUND+7,22*size,0)
+        if i%3==0:
+            vel=Vector2(impulse.x*direction,impulse.y).rotated(rng.randf_range(-.42,.44))
+            vel*=rng.randf_range(1.08,1.61)
+            if motion=="burst" and i%2: vel.x*=-1
+        droplet(origin+Vector2(0,rng.randf_range(-17,10)),vel,rng.randf_range(1.3,4.5),i,i%3==0)
+    pool(x,GROUND+7,29*size,0,direction*22.0)
 
-func pool(x:float,y:float,radius:float,tone:int) -> void:
+func droplet(pos:Vector2,vel:Vector2,radius:float,index:int,stain:bool) -> void:
+    drops.append({"p":pos,"v":vel,"radius":radius,"color":REDS[index%4],"stain":stain})
+
+func pool(x:float,y:float,radius:float,tone:int,drag:=0.0) -> void:
     var center:=Vector2(clampf(x,3,957),y)
-    splashes.append({"p":center,"r":radius,"color":REDS[tone]})
+    splashes.append({"p":center,"r":radius,"color":REDS[tone],"drag":drag,"born":elapsed})
+
+func landing(part:Dictionary) -> void:
+    var heavy:bool=part.slot in [0,2]
+    var drift:float=clampf(part.v.x*.15,-38,38)
+    var pos:=Vector2(part.p.x,GROUND-3)
+    pool(pos.x,GROUND+6+part.slot%5,16 if heavy else 8,2,drift)
+    # A smaller second splash on impact. These drops never spawn further particles.
+    for j in (8 if heavy else 4):
+        var dx:=(-1.0 if j%2 else 1.0)*(52.0+13*j)
+        var vy:=minf(195,part.v.y*.32)*(1.0-.18*(j%4))
+        droplet(pos,Vector2(dx+drift*2,-vy),1.8+(j%3)*.65,j,j%3==0)
 
 func tick(dt:float) -> void:
     if moving==0 and drops.is_empty(): return
+    elapsed+=dt
     for part in pieces:
         if part.rest: continue
         part.v.y+=977.0*dt
         part.p+=part.v*dt
         if part.bounces==0:
             part.angle+=part.spin*dt
+            if part.drips>0 and elapsed>=part.next and part.p.y<GROUND-14:
+                var trail:Vector2=part.v*.36+Vector2(part.spin*3,40)
+                droplet(part.p,trail,1.6+part.drips*.43,part.drips,part.drips%2==0)
+                part.drips-=1
+                part.next+=.062
         else:
             part.angle=lerp_angle(part.angle,part.target,minf(1,dt*22))
         if part.p.x<18 or part.p.x>942:
@@ -124,7 +153,7 @@ func tick(dt:float) -> void:
         part.p.y=part.floor
         part.bounces+=1
         if part.bounces==1 and part.slot in [0,2,3,4,5,6]:
-            pool(part.p.x,part.floor+RADII[part.slot]*.75,13 if part.slot==2 else 6.8,2)
+            landing(part)
         if part.bounces<3 and part.v.y>100:
             part.v*=Vector2(.56,-.28)
             part.spin*=.55
@@ -139,12 +168,20 @@ func tick(dt:float) -> void:
         d.v.y+=940*dt
         d.p+=d.v*dt
         if d.p.y>=GROUND:
-            if d.stain: pool(d.p.x,GROUND+fposmod(d.p.x,12),d.radius*2.7,1)
+            if d.stain and d.p.x>0 and d.p.x<960:
+                pool(d.p.x,GROUND+fposmod(d.p.x,14),d.radius*2.5,1 if d.v.x<0 else 0)
             drops.remove_at(i)
 
-static func draw_layer(canvas:Node2D,marks:Array,parts:Array) -> void:
+static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) -> void:
     for mark in marks:
-        canvas.draw_set_transform(mark.p,0,Vector2(1,.32))
+        # The retained image uses the final width even if the player leaves early.
+        var growth:=clampf(.35+(clock-mark.born)*3.5,.35,1)
+        canvas.draw_set_transform(mark.p,0,Vector2(growth,.34*growth))
+        if absf(mark.drag)>6:
+            var tip:=Vector2(mark.drag*1.8,5)
+            canvas.draw_line(Vector2.ZERO,tip,REDS[2],10)
+            canvas.draw_line(Vector2.ZERO,tip*.84,REDS[1],5)
+            canvas.draw_circle(tip*1.15,3.4,REDS[0])
         canvas.draw_circle(Vector2.ZERO,mark.r,mark.color)
         if mark.r>=13:
             canvas.draw_circle(Vector2(mark.r*.84,4),mark.r*.44,REDS[2])
@@ -155,14 +192,17 @@ static func draw_layer(canvas:Node2D,marks:Array,parts:Array) -> void:
         canvas.draw_texture_rect_region(PARTS,Rect2(-40,-40,80,80),part.source)
         var joint:Vector2=JOINTS[part.slot]
         if joint!=Vector2.ZERO:
-            canvas.draw_circle(joint,3.6,REDS[2])
+            canvas.draw_circle(joint,4.4,REDS[2])
             canvas.draw_circle(joint+Vector2(.5,-1),2.6,REDS[1])
     canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func paint(canvas:Node2D,arena:int) -> void:
     if floors.has(arena):
         canvas.draw_texture(floors[arena].get_texture(),Vector2(0,STRIP_TOP))
-    draw_layer(canvas,splashes,pieces)
+    draw_layer(canvas,splashes,pieces,elapsed)
     for d in drops:
-        canvas.draw_line(d.p,d.p-d.v*.034,d.color,d.radius,true)
+        var tail:Vector2=d.p-d.v.limit_length(440)*.049
+        canvas.draw_line(d.p,tail,d.color,d.radius*1.2,true)
+        if d.radius>=3.6:
+            canvas.draw_circle(tail.lerp(d.p,-.36),d.radius*.52,d.color)
         canvas.draw_circle(d.p,d.radius,d.color)
