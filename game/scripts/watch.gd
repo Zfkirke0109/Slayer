@@ -3,6 +3,9 @@ const Model = preload("res://scripts/watch_model.gd")
 const GROUNDS = [preload("res://art/ground0.png"), preload("res://art/ground1.png"), preload("res://art/ground2.png"),
     preload("res://art/ground3.png"), preload("res://art/ground4.png"), preload("res://art/ground5.png"),
     preload("res://art/ground6.png"), preload("res://art/ground7.png"), preload("res://art/ground8.png")]
+const Boss=preload("res://scripts/captains.gd")
+const Faceoff=preload("res://scripts/faceoff.gd")
+const COMMAND=preload("res://art/command.png")
 const Knockout=preload("res://scripts/knockout.gd")
 const ShopView=preload("res://scripts/armory_view.gd")
 var shop_view=ShopView.new()
@@ -13,7 +16,9 @@ const TRY_ACTION=PAGE_SIZE+4
 const PREVIOUS_PAGE=Rect2(356,25,62,51)
 const NEXT_PAGE=Rect2(514,25,62,51)
 var page:=0
-var knockout=Knockout.new()
+var patrol_floor=Knockout.new()
+var post_floor=Knockout.new()
+var knockout=patrol_floor
 const GEAR = preload("res://art/gear.png")
 const Armory = preload("res://scripts/armory.gd")
 const BUY = Rect2(610,352,308,61)
@@ -45,6 +50,8 @@ const GUIDE = Rect2(226,429,240,61)
 const MUSIC = Rect2(488,429,240,61)
 const BATTLE_DB := -11.0
 const CAMP_DB := -19.0
+const FLIP=Rect2(540,22,185,49)
+var boss_page:=false
 const BACK = Rect2(743,22,183,49)
 const RESUME = Rect2(108,352,222,62)
 const SOUND = Rect2(351,352,238,62)
@@ -118,7 +125,9 @@ func reset_watch() -> void:
     m.bag=inventory
     pickups.clear()
     swap_hint=0.0
-    knockout.clear()
+    patrol_floor.clear()
+    post_floor.clear()
+    knockout=patrol_floor
     m.start_stage(0)
     hitstop=0.0
     shake=0.0
@@ -173,7 +182,20 @@ func sparks(px:float, h:float, count:int, color:Color) -> void:
 func consume_events() -> void:
     for e in m.events:
         var name:String=e[0]
-        if name=="down":
+        if name=="post":
+            patrol_floor.archive(self,m.arena)
+            knockout=post_floor
+            pickups.clear()
+            dust.clear()
+            swap_hint=0
+            release_inputs()
+            cue("chime")
+        elif name=="clash": cue("saber")
+        elif name=="faceoff" or name=="duel":
+            release_inputs()
+            swap_hint=0
+            cue("warning" if name=="faceoff" else "smash")
+        elif name=="down":
             cue("coin")
             knockout.burst(e[1],e[4],e[5],Model.SCALE[e[4]],e[6],e[7],e[8],rng)
             cue("splat")
@@ -344,6 +366,7 @@ func overlay_action(i:int) -> void:
             if i<0 or i>=3: return
             knockout.archive(self,m.arena)
             m.take_upgrade(i)
+            knockout=patrol_floor
             pickups.clear()
             dust.clear()
             release_inputs()
@@ -356,11 +379,17 @@ func overlay_action(i:int) -> void:
                 else: cue("chime")
                 save_settings()
             elif i==2: return_to_camp()
-            elif i==3: m.mode=Model.Mode.GUIDE
+            elif i==3:
+                boss_page=false
+                m.mode=Model.Mode.GUIDE
             elif i==4:
                 music_muted=not music_muted
                 save_settings()
         Model.Mode.GUIDE:
+            if i==1:
+                boss_page=not boss_page
+                cue("dash")
+                return
             m.mode=Model.Mode.PAUSE
             overlay_choice=0
         Model.Mode.LOST:
@@ -378,7 +407,7 @@ func overlay_tap(p:Vector2) -> void:
             choices.append_array([BUY,CONTINUE,PREVIOUS_PAGE,NEXT_PAGE,ShopView.TRY_RECT])
         Model.Mode.SUPPLY: choices=SUPPLIES
         Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE,MUSIC]
-        Model.Mode.GUIDE: choices=[BACK]
+        Model.Mode.GUIDE: choices=[BACK,FLIP]
         Model.Mode.LOST: choices=[RETURN,AGAIN,OPEN_SHOP]
     for i in choices.size():
         if choices[i].has_point(p):
@@ -393,6 +422,10 @@ func pointer(id:int,p:Vector2,pressed:bool) -> void:
         return
     if m.mode!=Model.Mode.PLAY:
         overlay_tap(p)
+        return
+    if m.intro_left>0:
+        m.end_intro()
+        release_inputs()
         return
     var action=action_at(p)
     if id==-1: mouse_action=action
@@ -435,7 +468,10 @@ func _input(e:InputEvent) -> void:
         if m.mode==Model.Mode.SHOP:
             shop_key(key)
         elif m.mode==Model.Mode.GUIDE:
-            if key in [KEY_ESCAPE,KEY_P,KEY_SPACE,KEY_ENTER,KEY_G]: overlay_action(0)
+            if key in [KEY_LEFT,KEY_RIGHT,KEY_TAB,KEY_E,KEY_Q]: overlay_action(1)
+            elif key in [KEY_ESCAPE,KEY_P,KEY_SPACE,KEY_ENTER,KEY_G]: overlay_action(0)
+        elif m.mode==Model.Mode.PLAY and m.intro_left>0 and key in [KEY_SPACE,KEY_ENTER,KEY_J]:
+            m.end_intro()
         elif key in [KEY_ESCAPE,KEY_P]:
             if m.mode in [Model.Mode.PLAY,Model.Mode.PAUSE]: toggle_pause()
         elif m.mode==Model.Mode.PLAY:
@@ -464,7 +500,10 @@ func _input(e:InputEvent) -> void:
                 JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E}
             shop_key(keys.get(e.button_index,0))
         elif m.mode==Model.Mode.GUIDE:
-            if e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_START]: overlay_action(0)
+            if e.button_index in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]: overlay_action(1)
+            elif e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_START]: overlay_action(0)
+        elif m.mode==Model.Mode.PLAY and m.intro_left>0 and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_X]:
+            m.end_intro()
         elif e.button_index==JOY_BUTTON_START: toggle_pause()
         elif m.mode==Model.Mode.PLAY:
             if e.button_index==JOY_BUTTON_A: act("jump")
@@ -498,7 +537,10 @@ func actor(row:int,frame:int,px:float,h:float,face:int,scale_factor:float,flash:
 func patrol_actor(profile:int,frame:int,base:Vector2,face:int,scale_factor:float,flash:=0.0) -> void:
     draw_set_transform(base,0,Vector2(face,1)*scale_factor)
     var tint=Color(1.65,1.55,1.25) if flash>0 else Color.WHITE
-    draw_texture_rect_region(PATROL,Rect2(-64,-122,128,128),Rect2(192*frame,192*profile,192,192),tint)
+    var split:=floori(PATROL.get_height()/192.0)
+    var sheet:=COMMAND if profile>=split else PATROL
+    var row:=profile-split if profile>=split else profile
+    draw_texture_rect_region(sheet,Rect2(-64,-122,128,128),Rect2(192*frame,192*row,192,192),tint)
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func shadow_at(px:float,rad:float) -> void:
@@ -517,6 +559,15 @@ func game_world() -> void:
             if m.arena==3: p.y=407-p.y
             var tint:Color=Color("#ffb149") if m.arena==3 else Color("#b9efff")
             draw_circle(p,1.6,tint)
+    if m.command_post:
+        draw_rect(Rect2(0,0,960,425),Color(.07,.015,.035,.24))
+        for px in [114,846]:
+            var hue:=Color(Boss.CARDS[m.boss_profile][Boss.COLOR])
+            var flag:=PackedVector2Array([Vector2(px-23,88),Vector2(px+23,88),Vector2(px+23,198),Vector2(px,181),Vector2(px-23,198)])
+            draw_colored_polygon(flag,Color("#18232d"))
+            draw_polyline(flag,hue,2)
+            draw_arc(Vector2(px,139),14,0,TAU,22,hue,2)
+            draw_line(Vector2(px,121),Vector2(px,157),hue,4)
     knockout.paint(self,m.arena)
     shadow_at(m.x,26)
     for e in m.enemies:
@@ -552,6 +603,7 @@ func game_world() -> void:
         draw_circle(Vector2(-3,-4),3,Color("#faffdd"))
         draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
     for shot in m.shots:
+        if shot.delay>0: continue
         var p=Vector2(shot.x,Model.GROUND-shot.h)
         if shot.kind==1:
             var s=signf(shot.v)
@@ -569,6 +621,15 @@ func paint_gear(index:int,anchor:Vector2,angle:float,zoom:float,face:int=1,lengt
     draw_texture_rect_region(GEAR,Rect2(-16,-34,144,88),Rect2(0,176*index,288,176))
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
+# The command post is a separate scene with its own retained ground artwork.
+# Never carry its presentation into a mixed wave, even during a queued swap.
+func cabinet_active() -> bool:
+    if not m.command_post or knockout!=post_floor or m.boss_profile not in Boss.LEADERS: return false
+    if not ShopView.ORIGINALS.has(inventory.item().key): return false
+    for foe in m.enemies:
+        if foe.profile not in Boss.LEADERS: return false
+    return true
+
 func held_gear() -> void:
     var hand:=Vector2(m.x+m.facing*(37 if m.dash>0 else 27),Model.GROUND-m.height-(42 if m.dash>0 else 50))
     if m.ducking: hand=Vector2(m.x+30*m.facing,Model.GROUND-11)
@@ -578,6 +639,20 @@ func held_gear() -> void:
     var angle:float=-.76
     var size:=1.0
     var extension:=1.0
+    if cabinet_active():
+        var sweep:float=progress if m.combo_step!=2 else 1.0-progress
+        if key=="comet":
+            angle=lerpf(-.67,.58,progress) if active else -.46
+            if m.ducking: angle=-.14
+            extension=(41.0+148.0*m.stretch())/90.0
+            if active:
+                var tip:=hand+Vector2(cos(angle)*m.facing,sin(angle))*90*extension
+                draw_circle(tip,12,Color("#9efc763c"))
+        elif active:
+            angle=lerpf(-1.50,.47,sweep)
+            if m.ducking: angle=lerpf(-.63,-.1,sweep)
+        shop_view.paint_item(self,inventory.equipped,hand,angle,1.0,extension,m.facing)
+        return
     if key=="comet":
         # A floating core travels on an arc of starlight. Its center follows the live reach.
         angle=lerpf(-.56,.36,progress) if active else -.35
@@ -671,7 +746,8 @@ func hud() -> void:
     box(Rect2(518,15,144,73),Color("#13272bee"),Color("#526d69"))
     coin_mark(Vector2(541,37))
     words(561,44,str(inventory.coins),20,AMBER,true)
-    words(527,72,inventory.item().name,15,PAPER,true)
+    var label:String=shop_view.title_for(inventory.equipped) if cabinet_active() else inventory.item().name
+    words(527,72,label,15,PAPER,true)
     box(Rect2(20,15,277,73),Color("#13272bee"),Color("#526d69"))
     words(33,39,"ROUND %d" % (m.stage+1),15,TEAL,true)
     words(163,39,"PACE +%d%%"%floori(m.tempo*100+.0001),14,AMBER,true,120,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -703,12 +779,21 @@ func hud() -> void:
         if e.kind==3:boss=e
     if boss:
         box(Rect2(313,96,335,44),Color("#17282de8"),Color("#a58162"))
-        words(323,115,"EAGLE SCOUT   ·   "+Model.TRAITS[boss.profile].to_upper(),14,PAPER,true)
+        var card:Array=Boss.CARDS[boss.profile]
+        var hue:=Color(card[Boss.COLOR])
+        words(323,115,card[Boss.NAME].to_upper(),14,PAPER,true)
+        var hint:String=Boss.signal_for(boss) if boss.state=="tell" else card[Boss.MOVE]
+        words(496,115,hint,14,hue,true,140,HORIZONTAL_ALIGNMENT_RIGHT)
         draw_rect(Rect2(324,123,311,6),Color("#4f5050"))
-        draw_rect(Rect2(324,123,311.0*boss.hp/boss.max_hp,6),AMBER)
-    if m.stage_time<3.4 and not boss:
+        draw_rect(Rect2(324,123,311.0*boss.hp/boss.max_hp,6),hue)
+    elif m.command_post:
+        box(Rect2(313,96,335,38),Color("#17282de8"),Color("#a58162"))
+        Faceoff.center(self,480,121,326,"LEADERS   /   COMMAND POST",15,AMBER)
+    if m.stage_time<3.4 and not boss and not m.command_post:
         box(Rect2(211,100,538,64),Color("#13272bf4"),Color("#829083"))
         var instruction=["Hold CUT for a combo. JUMP or DASH through danger.","Hold DUCK to slip under flares or cut low.","Jump the captain’s ground wave, then close in."][m.stage%3]
+        if m.stage%9==4: instruction="Full patrol. Both leaders and all 15 scout uniforms."
+        elif m.boss_profile>=0: instruction="Defeat the patrol to challenge %s."%Boss.CARDS[m.boss_profile][Boss.NAME]
         words(219,127,"ROUND %d   /   %s"%[m.stage+1,Model.NAMES[m.arena].to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
         words(219,151,instruction,16,PAPER,false,522,HORIZONTAL_ALIGNMENT_CENTER)
     else:
@@ -747,28 +832,46 @@ func draw_controls() -> void:
                 if m.dash_cd>0:draw_rect(Rect2(r.position.x+3,r.end.y-5,(r.size.x-6)*(1-m.dash_cd/m.dash_delay),3),TEAL)
             else:
                 var mower:bool=inventory.item().key=="mower"
-                paint_gear(inventory.equipped,p+Vector2(-18,-16 if mower else 6),0 if mower else -.54,.45)
+                if cabinet_active(): shop_view.paint_item(self,inventory.equipped,p+Vector2(-18,6),-.54,.45)
+                else: paint_gear(inventory.equipped,p+Vector2(-18,-16 if mower else 6),0 if mower else -.54,.45)
             words(r.position.x,c.y+25,key.to_upper(),17,col,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
 func field_guide() -> void:
     draw_rect(Rect2(0,0,960,540),Color("#0e2025"))
-    words(33,56,"Patrol field guide",33,PAPER,true)
-    words(354,53,"%d scouts  /  %d arenas"%[Model.RANK_NAMES.size(),Model.NAMES.size()],17,TEAL)
+    words(33,56,"Boss field guide" if boss_page else "Patrol field guide",31,PAPER,true)
+    words(322,52,"10 bosses" if boss_page else "15 patrol members",17,TEAL)
+    button(FLIP,"Patrol  ›" if boss_page else "Bosses  ›")
     button(BACK,"‹  Journal")
-    for i in Model.RANK_NAMES.size():
-        var r:=Rect2(32+181*(i%5),83+147*floori(i/5.0),171,138)
-        var tone:=Color("#82c7fc") if i<3 else (AMBER if i in [8,9] else TEAL)
+    if boss_page:
+        for slot in Boss.ORDER.size():
+            var id:int=Boss.ORDER[slot]
+            var card:Array=Boss.CARDS[id]
+            var r:=Rect2(32+181*(slot%5),83+219*floori(slot/5.0),171,209)
+            var tone:=Color(card[Boss.COLOR])
+            var center_x:=r.get_center().x
+            var top:=r.position.y
+            box(r,Color("#152f36"),Color("#4d6b69"))
+            draw_rect(Rect2(r.position,Vector2(171,3)),tone)
+            Faceoff.center(self,center_x,top+23,165,"ROUND %02d"%((slot+1)*3),13,tone)
+            var base:=Vector2(center_x,top+133)
+            draw_line(base+Vector2(-48,2),base+Vector2(48,2),Color("#0c2328"),4)
+            patrol_actor(id,[1,0,7][slot%3],base,1 if slot%5<3 else -1,Model.SCALE[id]*.84)
+            Faceoff.center(self,center_x,top+157,171,card[Boss.NAME],16,PAPER)
+            Faceoff.center(self,center_x,top+178,171,card[Boss.RANK],14,TEAL)
+            Faceoff.center(self,center_x,top+198,171,card[Boss.MOVE],14,tone)
+        return
+    for slot in Model.PATROL_IDS.size():
+        var id:int=Model.PATROL_IDS[slot]
+        var r:=Rect2(32+181*(slot%5),83+147*floori(slot/5.0),171,138)
+        var tone:=Color("#82c7fc") if id<3 else (AMBER if id in Boss.LEADERS else TEAL)
         box(r,Color("#1a343b"),Color("#4d6b69"))
         var base:=Vector2(r.get_center().x,r.position.y+90)
         draw_line(base+Vector2(-40,2),base+Vector2(40,2),Color("#0c2328"),4)
-        patrol_actor(i,[0,1,7][i%3],base,1 if i%5<3 else -1,Model.SCALE[i]*.78)
-        words(r.position.x,r.position.y+111,Model.RANK_NAMES[i],17,PAPER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-        words(r.position.x,r.position.y+129,Model.TRAITS[i],14,tone,false,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+        patrol_actor(id,[0,1,7][slot%3],base,1 if slot%5<3 else -1,Model.SCALE[id]*.76)
+        words(r.position.x,r.position.y+111,Model.RANK_NAMES[id],17,PAPER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+        words(r.position.x,r.position.y+129,Model.TRAITS[id],14,tone,false,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
 func overlay() -> void:
-    if m.mode==Model.Mode.GUIDE:
-        field_guide()
-        return
     draw_rect(Rect2(0,0,960,540),Color(.04,.10,.12,.90))
     var tag=""
     var title=""
@@ -821,8 +924,14 @@ func _draw() -> void:
     if m.mode==Model.Mode.SHOP:
         shop_view.paint(self)
         return
-    game_world()
-    hud()
+    if m.mode==Model.Mode.GUIDE:
+        field_guide()
+        return
+    if m.intro_left>0:
+        Faceoff.paint(self)
+    else:
+        game_world()
+        hud()
     if m.mode!=Model.Mode.PLAY: overlay()
 
 func return_to_camp() -> void:
@@ -831,9 +940,16 @@ func return_to_camp() -> void:
     set_process_input(false)
     set_physics_process(false)
     release_inputs()
+    # A boss cue can still be mixing when Return to camp is pressed. Keep
+    # weak references only, and bound the wait if the OS suspends audio.
+    var playing:Array[WeakRef]=[]
+    for player in players+[music]:
+        if player.has_stream_playback():
+            playing.append(weakref(player.get_stream_playback()))
     stop_audio()
-    # Let the mixer release active and paused streams before shutting down Godot.
-    await get_tree().create_timer(.18).timeout
+    var deadline:=Time.get_ticks_msec()+650
+    while Time.get_ticks_msec()<deadline and playing.any(func(ref): return ref.get_ref()!=null):
+        await get_tree().process_frame
     get_tree().quit()
 
 func _exit_tree() -> void:

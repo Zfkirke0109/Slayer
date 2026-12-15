@@ -2,6 +2,7 @@ extends RefCounted
 ## Fixed-step combat. Heights measure distance above the walkable ground.
 enum Mode { PLAY, PAUSE, SUPPLY, LOST, SHOP, GUIDE }
 const Armory = preload("res://scripts/armory.gd")
+const Captains=preload("res://scripts/captains.gd")
 const WINDUP = [.54, .72, .85, .92]
 var bag = Armory.new()
 var round_coins := 0
@@ -40,6 +41,10 @@ const BUFFS = [
 const DRAFTS = [[0,1,2],[3,4,5],[6,7,8],[0,4,3],[5,1,8],[7,2,6],[9,4,1]]
 var wave:Array=WAVES[0].duplicate()
 var arena:=0
+var command_post:=false
+var intro_left:=0.0
+var boss_profile:=-1
+var boss_index:=-1
 var finish_delay:=-1.0
 var speed_factor:=1.0
 var interval_factor:=1.0
@@ -75,23 +80,38 @@ func make_wave(number:int) -> Array:
         var kind:=rng.randi_range(0,2)
         if i>0 and kind==2 and lineup.back()==2: kind=rng.randi_range(0,1)
         lineup.append(kind)
-    if number%3==2: lineup.append(3)
+    if number%9==4:
+        # Every Frostfall muster starts with one of each patrol uniform, including
+        # both Eagle color guards. Keep the usual active-enemy cap.
+        lineup=MUSTER_ROLES+lineup.slice(MUSTER_ROLES.size())
+    if number%3==2:
+        if Captains.profile(number) in Captains.LEADERS:
+            lineup[-2]=0
+            lineup[-1]=1
+        lineup.append(3)
     return lineup
 
 # A role sets health and attack type. Each profile has its own uniform, gait and movement.
 const RANK_NAMES = ["Wolf Cub", "Bear Cub", "Webelos Cub", "Tenderfoot", "Second Class",
     "First Class", "Star Scout", "Life Scout", "Eagle Scout", "Eagle Scout",
-    "Trail Courier", "Alpine Scout", "River Scout", "Night Lookout", "Beekeeper"]
+    "Trail Courier", "Alpine Scout", "River Scout", "Night Lookout", "Beekeeper",
+    "Trailmaster", "Camp Warden", "Marshal Flint", "Keeper Briar", "Commodore Gale",
+    "Quickfox", "Copperbeat", "Stormcrest", "Winterwing", "Sunspire"]
 const TRAITS = ["Quick rush", "Pack charge", "High flare", "Staff rush", "Long charge",
     "Fast flare", "Leaping rush", "Heavy charge", "Red Ridge", "Blue Peak",
-    "Sprint", "High vault", "Paddle charge", "Swift flare", "Twin flares"]
-const SCALE = [.77,.82,.84,.93,1.0,.98,1.02,1.05,1.17,1.17,.92,1.01,1.04,.96,1.03]
-const GAIT = [1.24,1.09,1.13,1.06,1.0,1.11,1.27,.94,1.0,1.12,1.46,1.02,.91,1.15,.92]
-const ROSTER = [[0,10,3,6,11],[1,12,4,7],[2,13,5,14],[8,9]]
-const RUSH = [15,26,0,11,38,0,32,29,0,0,24,51,48,0,0]
+    "Sprint", "High vault", "Paddle charge", "Swift flare", "Twin flares", "Trail rush", "Heavy charge"]
+const SCALE = [.77,.82,.84,.93,1.0,.98,1.02,1.05,1.17,1.17,.92,1.01,1.04,.96,1.03,
+    1.16,1.2,1.32,1.28,1.31,1.05,1.11,1.16,1.17,1.19]
+const GAIT = [1.24,1.09,1.13,1.06,1.0,1.11,1.27,.94,1.0,1.12,1.46,1.02,.91,1.15,.92,
+    1.06,.94,1.02,.96,1.09,1.48,1.06,1.30,.95,1.16]
+const ROSTER = [[0,10,3,15,6,11],[1,16,12,4,7],[2,13,5,14],Captains.ORDER]
+const PATROL_IDS = [0,1,2,3,4,5,6,7,10,11,12,13,14,15,16]
+const MUSTER = [15,0,1,2,10,12,3,13,16,6,4,14,11,7,8,5,9]
+const MUSTER_ROLES = [0,0,1,2,0,1,0,2,1,0,1,2,0,1,2,2,2]
+const RUSH = [15,26,0,11,38,0,32,29,0,0,24,51,48,0,0,25,36]
 const VAULT = {6:24.0,11:41.0}
 const FOES = ["Trail Runner", "Quartermaster", "Signal Scout", "Eagle Scout"]
-const WAVES = [[0,0,1,0,1,0,1],[1,2,0,2,1,0,1,2],[0,1,2,0,3]]
+const WAVES = [[0,0,1,0,1,0,1],[1,2,0,2,1,0,1,2],[0,1,0,1,3]]
 const SPEED = [69.0, 91.0, 57.0, 48.0]
 const HEALTH = [2, 3, 2, 19]
 const GROUND = 402.0
@@ -150,6 +170,10 @@ func entry_interval() -> float:
 func start_stage(number: int) -> void:
     round_coins = 0
     stage = number
+    command_post=false
+    intro_left=0.0
+    boss_profile=Captains.profile(stage) if stage%3==2 else -1
+    boss_index=int(stage/3.0)%Captains.ORDER.size()
     tempo = pace_bonus(number)
     rank_counts.fill(0)
     ducking = false
@@ -186,28 +210,66 @@ func start_stage(number: int) -> void:
 func emit_cue(kind: String, px: float, elevation: float=42.0) -> void:
     events.append([kind, px, elevation])
 
-func spawn(kind: int, side: int) -> Dictionary:
+func spawn(kind: int, side: int, uniform:int=-1) -> Dictionary:
     var options:Array=ROSTER[kind]
     var slot:int=(int(stage/3.0) if kind==3 else stage+rank_counts[kind])%options.size()
-    var profile:int=options[slot]
+    var profile:int=uniform if uniform>=0 else options[slot]
     rank_counts[kind]+=1
     var toughness:int=HEALTH[kind]+int(stage/4.0)*(3 if kind==3 else 1)
-    var foe = {"id":next_id, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
+    var foe = {"id":next_id, "beat":0, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
         "h":0.0, "hp":toughness, "max_hp":toughness, "chill":0.0, "face":side,
         "phase":float(next_id)*1.7, "state":"chase", "timer":0.0, "flash":0.0, "stun":0.0}
     next_id += 1
     enemies.append(foe)
     return foe
 
+func clear_exchange() -> void:
+    shots.clear()
+    eggs.clear()
+    hit_ids.clear()
+    dash_hits.clear()
+    slash=0
+    dash=0
+    height=0
+    vy=0
+    ducking=false
+    walk_input=0
+    chain_time=0
+    if pending_slot>=0: commit_swap()
+
+func enter_post() -> void:
+    clear_exchange()
+    command_post=true
+    x=480
+    facing=1
+    emit_cue("post",x)
+
+func begin_intro() -> void:
+    clear_exchange()
+    intro_left=Captains.INTRO_TIME
+    emit_cue("faceoff",x)
+
+func end_intro() -> void:
+    if intro_left<=0: return
+    intro_left=0
+    x=282
+    facing=1
+    invuln=maxf(.65,invuln)
+    slash_cd=0
+    dash_cd=0
+    var captain:=spawn(3,-1,boss_profile)
+    captain.x=678
+    emit_cue("duel",x)
+
 func jump() -> void:
-    if mode==Mode.PLAY and finish_delay<0 and height<=0.01:
+    if mode==Mode.PLAY and intro_left<=0 and finish_delay<0 and height<=0.01:
         ducking=false
         vy = 534.0
         height = 0.1
         emit_cue("jump",x,3)
 
 func evade() -> void:
-    if mode!=Mode.PLAY or finish_delay>=0 or dash_cd>0.0: return
+    if mode!=Mode.PLAY or intro_left>0 or finish_delay>=0 or dash_cd>0.0: return
     dash_hits.clear()
     ducking=false
     dash = 0.19
@@ -216,11 +278,11 @@ func evade() -> void:
     emit_cue("dash",x,14)
 
 func crouch(held:bool) -> void:
-    ducking=held and mode==Mode.PLAY and height==0 and dash<=0 and finish_delay<0
+    ducking=held and intro_left<=0 and mode==Mode.PLAY and height==0 and dash<=0 and finish_delay<0
 
 # A swap never changes an already active hitbox or cancels its recovery.
 func select_owned(slot:int) -> bool:
-    if mode!=Mode.PLAY or finish_delay>=0 or slot<0 or slot>=Armory.ITEMS.size(): return false
+    if mode!=Mode.PLAY or intro_left>0 or finish_delay>=0 or slot<0 or slot>=Armory.ITEMS.size(): return false
     if not bag.owned.has(Armory.ITEMS[slot].key): return false
     pending_slot=slot
     if slash<=0 and dash<=0: commit_swap()
@@ -241,7 +303,7 @@ func commit_swap() -> void:
     emit_cue("switch",x)
 
 func attack() -> void:
-    if mode!=Mode.PLAY or finish_delay>=0 or slash_cd>0.0: return
+    if mode!=Mode.PLAY or intro_left>0 or finish_delay>=0 or slash_cd>0.0: return
     if pending_slot>=0 and dash<=0: commit_swap()
     if absf(walk_input)<0.15:
         var closest:float = bag.item().reach + 26.0
@@ -276,6 +338,7 @@ func strike() -> void:
                 "vy":120.0,"v":facing*88.0,"wide":gear.key=="comet"})
     if gear.key in ["saber","parasol"]:
         for shot in shots:
+            if shot.delay>0: continue
             var distance:float=(shot.x-x)*facing
             var can_block:bool=shot.kind==0 or gear.key=="parasol"
             if can_block and distance>=-12 and distance<=reach and absf(shot.h-height-40)<55:
@@ -323,7 +386,7 @@ func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
     stage_kills+=1
     if lifesteal and kills%5==0: hp=mini(max_hp,hp+1)
     score+=[45,62,70,400][foe.kind]
-    var reward:int=bag.bounty(foe.kind)
+    var reward:int=bag.bounty(3 if foe.profile in [8,9] else foe.kind)
     bag.coins+=reward
     round_coins+=reward
     earned+=reward
@@ -368,8 +431,8 @@ func damage(amount: int, origin: float) -> void:
         mode=Mode.LOST
         emit_cue("fall",x)
 
-func launch(px:float, h:float, speed:float, kind:int) -> void:
-    shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0})
+func launch(px:float, h:float, speed:float, kind:int, delay:float=0.0) -> void:
+    shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0,"delay":delay})
 
 func release_attack(e:Dictionary) -> void:
     match int(e.kind):
@@ -380,11 +443,7 @@ func release_attack(e:Dictionary) -> void:
                 # A staggered pair that can both be ducked.
                 launch(e.x,74.0,146*e.face,0)
         3:
-            var speed:int=270 if e.profile==9 else 235
-            launch(e.x,8,-speed,1)
-            launch(e.x,8,speed,1)
-            if absf(x-e.x)<65 and height<48: damage(2,e.x)
-            emit_cue("slam",e.x,2)
+            Captains.release(self,e)
         _:
             var rush:int=RUSH[e.profile]
             e.x=clampf(e.x+e.face*rush,0,960)
@@ -415,6 +474,7 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     var gap:float=x-e.x
     e.face=1 if gap>=0 else -1
     var target:float=[42.0,57.0,212.0,155.0][e.kind]
+    if e.kind==3 and Captains.signal_for(e)=="DUCK": target=238.0
     if VAULT.has(e.profile): target=46.0+RUSH[e.profile]
     elif e.profile==12: target=90.0
     elif e.profile==13: target=256.0
@@ -446,6 +506,12 @@ func take_upgrade(choice:int) -> void:
 
 func step(dt:float, move:float) -> void:
     if mode!=Mode.PLAY: return
+    if intro_left>0:
+        if intro_left<=dt: end_intro()
+        else:
+            if intro_left>2.0 and intro_left-dt<=2.0: emit_cue("clash",x)
+            intro_left-=dt
+        return
     if finish_delay>=0:
         finish_delay-=dt
         if finish_delay<=0:
@@ -484,8 +550,19 @@ func step(dt:float, move:float) -> void:
     spawn_in-=dt
     if queue_index<wave.size() and spawn_in<=0 and enemies.size()<mini(6,3+int(stage/6.0)):
         var kind:int=wave[queue_index]
-        if kind!=3 or enemies.is_empty():
-            spawn(kind,1 if queue_index%2==(stage%2) else -1)
+        var guard_slot:=queue_index-(wave.size()-3)
+        var guard:bool=boss_profile in Captains.LEADERS and guard_slot in [0,1]
+        if (kind==3 or (guard and guard_slot==0)) and enemies.is_empty():
+            if kind==3:
+                queue_index+=1
+                begin_intro()
+                return
+            enter_post()
+        if kind!=3 and (not guard or command_post):
+            var uniform:=-1
+            if guard: uniform=15+guard_slot
+            elif stage%9==4 and queue_index<MUSTER.size(): uniform=MUSTER[queue_index]
+            spawn(kind,1 if queue_index%2==(stage%2) else -1,uniform)
             queue_index+=1
             # Pairs enter from opposite wings. Leave a short break before the next pair.
             spawn_in=entry_interval()*(.58 if queue_index%2==1 else 1.32)
@@ -494,6 +571,9 @@ func step(dt:float, move:float) -> void:
         if mode==Mode.LOST: return
     enemies=enemies.filter(func(e):return e.hp>0)
     for shot in shots:
+        if shot.delay>0:
+            shot.delay-=dt
+            continue
         shot.x+=shot.v*dt
         shot.age+=dt
         var touches_height:bool=height<32.0 if shot.kind==1 else (height<=shot.h+5 and height+(48 if ducking else 78)>=shot.h)

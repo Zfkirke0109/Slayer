@@ -28,7 +28,7 @@ func run_checks() -> void:
     if game.m.mode==Model.Mode.PAUSE:game.toggle_pause()
     check(game.music.playing and game.music.stream.loop and not game.music_muted,"looping music in battle")
     check(absf(game.music.stream.get_length()-64)<.05,"32 bars at 120 bpm")
-    check(game.PATROL.get_height()==192*Model.RANK_NAMES.size(),"all animated ranks")
+    check(game.PATROL.get_height()+game.COMMAND.get_height()==192*Model.RANK_NAMES.size(),"all animated ranks")
     check(game.Knockout.PARTS.get_height()==160*Model.RANK_NAMES.size(),"all breakaway ranks")
     game.music.seek(63.92)
     tap(1,Vector2(153,475),true)
@@ -66,6 +66,10 @@ func run_checks() -> void:
     game.queue_redraw()
     await process_frame
     await snap("guide")
+    tap(4,game.FLIP.get_center(),true)
+    check(game.boss_page and game.m.mode==Model.Mode.GUIDE,"second guide page")
+    await process_frame
+    await snap("bosses")
     tap(4,Vector2(815,45),true)
     check(game.m.mode==Model.Mode.PAUSE,"exit roster to pause")
     tap(4,Vector2(200,380),true)
@@ -102,6 +106,7 @@ func run_checks() -> void:
         game.shop_key(KEY_E)
     tap(4,Vector2(414,139),true)
     check(game.selection==19 and game.page==1,"preview G'lorp")
+    check(game.ShopView.PERKS["comet"]=="Stretches · drops burst eggs","original 1.3 item description")
     game.queue_redraw()
     await process_frame
     await snap("second-page")
@@ -273,6 +278,68 @@ func run_checks() -> void:
     check(game.inventory.coins==balance,"multi-hit pickups match saved total")
     await process_frame
     await snap("payouts")
+    check(not game.cabinet_active(),"standard patrol presentation")
+    game.m.start_stage(2)
+    game.m.queue_index=game.m.wave.size()-3
+    game.m.spawn_in=0
+    game.m.step(1.0/60,0)
+    game.consume_events()
+    check(game.cabinet_active() and game.knockout==game.post_floor,"command post switches to separate artwork")
+    check(game.patrol_floor.floors.has(2) and game.post_floor.floors.is_empty(),"separate retained surfaces")
+    game.m.enemies.front().x=714
+    game.m.enemies.front().face=-1
+    game.m.stage_time=5
+    game.m.attack()
+    for tick in 6: await physics_frame
+    await snap("warden")
+    for tick in 15: await physics_frame
+    game.m.select_owned(19)
+    game.m.attack()
+    for tick in 10: await physics_frame
+    check(game.cabinet_active() and game.m.stretch()>.65,"command post collector swing")
+    await snap("post")
+    game.m.enemies.clear()
+    game.m.queue_index=game.m.wave.size()-1
+    game.m.spawn_in=0
+    game.m.step(1.0/60,0)
+    game.consume_events()
+    check(game.m.intro_left>0,"opening begins with an empty arena")
+    game.m.intro_left=2.67
+    await process_frame
+    await snap("opening")
+    game.toggle_pause()
+    var freeze:float=game.m.intro_left
+    for tick in 6: await physics_frame
+    check(game.m.intro_left==freeze,"pause halts the face-off")
+    game.toggle_pause()
+    game.m.intro_left=1.1
+    await process_frame
+    await snap("reply")
+    tap(5,Vector2(851,512),true)
+    tap(5,Vector2(851,512),false)
+    check(game.m.intro_left<=0 and game.m.enemies.size()==1 and game.cabinet_active(),"skip to adult boss")
+    game.m.enemies[0].x=596
+    for tick in 8: await physics_frame
+    await snap("marshal")
+    game.m.mode=Model.Mode.SUPPLY
+    game.overlay_action(0)
+    check(game.knockout==game.patrol_floor and not game.cabinet_active(),"restore patrol visuals on transition")
+    game.m.start_stage(5)
+    game.m.queue_index=game.m.wave.size()-1
+    game.m.spawn_in=0
+    game.m.step(1.0/60,0)
+    game.consume_events()
+    game.m.intro_left=2.62
+    await process_frame
+    await snap("ridge")
+    var skip=InputEventKey.new()
+    skip.keycode=KEY_SPACE
+    skip.pressed=true
+    game._input(skip)
+    check(game.m.intro_left<=0 and game.m.enemies.size()==1 and not game.cabinet_active(),"ordinary gear after keyboard skip")
+    game.m.enemies[0].x=593
+    for tick in 9: await physics_frame
+    await snap("eagle")
     var legacy:=ConfigFile.new()
     legacy.set_value("watch","muted",true)
     legacy.save(game.save_path)

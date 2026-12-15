@@ -177,8 +177,154 @@ def outfitter(k,head,body,leg):
         leg+=P('M85 155H110V206H85Z',coat)+L('M86 191H109 M86 200H109',shade,5)
     return head,cap,body,leg,gear
 
+# Trail staff, three command-post captains and five patrol champions.
+COMMAND_COLORS=[
+    ('#698950','#344d38','#ffb53c','#945038','#df9965','#61331f'),
+    ('#306270','#203b4b','#83dfbd','#384e64','#965336','#b5ada1'),
+    ('#b5413f','#512342','#f9c561','#882d33','#cb764b','#e2d1aa'),
+    ('#2d8d5a','#1f3440','#bded6a','#274d43','#7d4336','#c6ccd7'),
+    ('#235681','#171d3d','#6de6e0','#213456','#ebaa73','#eef1de'),
+    ('#c94b20','#6c262c','#ffd559','#ed7723','#b86740','#3d202a'),
+    ('#31957e','#1b364b','#ff9363','#2d3954','#764334','#231929'),
+    ('#6c55a4','#37275e','#ddc7ff','#41456c','#f6b883','#482744'),
+    ('#55a3cf','#193677','#e6fbff','#21475e','#ac6340','#412739'),
+    ('#e49128','#952f35','#ffff9c','#d14c24','#c58257','#452133')
+]
+
+
+def insignia(k,x,y,scale=1):
+    c=COMMAND_COLORS[k-15][2]
+    mark={
+        15:'M-12 9L0 -13 11 9 0 2Z',
+        16:'M-11 -10H11L9 6 0 12 -9 6Z',
+        17:'M-14 -4L0 -14 14 -4 9 0 7 10H-7L-9 0Z',
+        18:'M0 -14Q20 4 1 12Q-16 8 0 -14Z',
+        19:'M-3 -11H3V2L11 -3 9 6 0 12 -9 6 -11 -3 -3 2Z',
+        20:'M-14 -11L-3 -6 4 -6 14 -11 9 5 0 12 -10 5Z',
+        21:'M-11 -9L11 -11 11 8 -11 11Z',
+        22:'M-2 -14H10L2 -3H10L-9 14 -3 2H-11Z',
+        23:'M-11 0L0 -14 11 0 0 14Z',
+    }
+    symbol=P(mark[k],c,2.3) if k in mark else star(0,0,15,c)
+    if k==20: symbol+=L('M-7 -1L-3 2 M7 -1L3 2',ink,3)
+    if k==21: symbol+=L('M-9 -5L-4 6 1 -6 6 5 10 -6',ink,2)
+    if k==23: symbol+=L('M-6 0H6M0 -8V8',ink,2)
+    return group(symbol,f'translate({x} {y}) scale({scale})')
+
+
+def elder(k,skin,hair):
+    # Broad brow, long angular jaw and distinct facial hair for the adult leaders.
+    z=P('M62 36Q69 15 108 21L129 43 124 77 108 93 72 89 62 68 53 62 61 51Z',skin)
+    z+=P('M67 39L78 34 76 41Q99 40 105 34L116 67 126 75 140 76 135 61Q149 14 104 14L72 19Z',hair)
+    z+=badge(118,57,8,skin)+L('M115 56Q118 52 122 56','#854839',2)
+    z+=L('M68 45L77 49 M90 49L104 43',ink,6)
+    for x in (71,94):
+        z+=P(f'M{x-7} 51l13 1 -4 6 -7 -1Z','#ffe6c0',1.8)+circle(x-2,54,3.2,ink)
+    z+=L('M70 61L78 60M97 61L104 57 M84 53L78 63 86 64','#733d36',2.1)
+    if k in (16,19):
+        z+=L('M111 50L116 47 M110 63L118 72','#fff8ce',2.8)
+        z+=badge(96,54,9,ink)+L('M90 59L101 48','#c2d8dc',3)
+    if k==15:
+        z+=P('M78 66Q68 64 53 78Q68 80 82 73Q102 84 113 75Q99 72 95 68Z',hair)
+        z+=L('M73 80L88 80',ink,3)
+    else:
+        beard='M61 70L86 73 113 64 116 54 127 67 122 88 115 84 103 102 95 96 82 106 63 92Z'
+        if k==18: beard='M60 70L91 73 116 63 120 53 128 72 108 106 93 121 76 99 70 103Z'
+        z+=P(beard,hair)+P('M82 64Q102 60 115 79L87 74 80 71 69 77 53 78Q66 62 82 64Z',hair,1.9)
+        z+=L('M73 79Q79 74 91 78',ink,3)+L('M74 83L80 94 M105 82L98 93','#78615d',2)
+    return z
+
+
+def command_parts(k):
+    coat,shade,trim,hat,skin,hair=COMMAND_COLORS[k-15]
+    adult=k<=19
+    head=elder(k,skin,hair) if adult else face(k,skin,hair)
+    cap=P('M54 40L68 10 96 14 118 9 135 41Z',hat)
+    cap+=L('M62 28L126 27',trim,7)+P('M28 46Q67 30 148 39L158 46 98 44Z',hat)
+    if k==16:
+        cap=P('M53 37Q68 1 132 11L146 28 116 41Z',hat)+P('M44 44L63 32 127 34 119 44Z',shade)
+        cap+=L('M68 32L116 32',trim,4)
+    elif k==17:
+        cap+=P('M122 27Q117 -3 153 2Q135 7 136 30L126 35Z','#ffe7ae')
+        cap+=L('M51 41L134 40',gold,3)
+    elif k==18:
+        cap=P('M46 46Q64 4 104 7L149 33 149 75 129 86 109 45 78 39Z',hat)
+        cap+=P('M105 25L108 6 117 22 139 0 136 22 167 7 149 35 121 39Z',trim)
+        cap+=L('M61 37L88 28 116 42',gold,4)
+    elif k==19:
+        cap=P('M29 11L69 22 95 1 125 24 161 7 144 38 90 46 45 41Z',hat)
+        cap+=L('M34 17L69 29 94 8 125 31 155 14',gold,4)+L('M53 38L138 35',trim,3)
+    elif k==20:
+        cap=P('M56 41L50 3 75 17 106 16 139 2 125 35 137 58 100 42 68 47Z',hat)
+        cap+=path('M56 13L69 22 60 28Z M120 22L132 10 128 28Z','#ffe4a3')
+    elif k==21:
+        cap=P('M55 4L129 0 123 41 56 43Z',hat)+P('M39 45L57 35 124 34 124 42Z',shade)
+        cap+=L('M58 10L128 7 M61 32L120 30',trim,4)+badge(127,13,11,'#ef7552')
+    elif k==22:
+        cap=P('M52 20L115 11 154 3 134 29 152 19 124 47 56 43Z',hat)
+        cap+=P('M99 21L156 0 126 22 144 20 110 38Z',trim)
+    elif k==23:
+        cap=P('M44 40Q70 -14 123 10L142 72 123 83 106 42Z',hat)
+        for i in range(7):
+            cap+=badge(50+i*11,39-9*math.sin(i*.51),9,'#e4faff')
+    elif k==24:
+        cap=P('M48 35L38 2 68 22 76 1 97 16 126 0 125 23 157 8 129 44 62 46Z',hat)
+        cap+=L('M52 32L72 38 123 31 134 25','#ffd872',6)
+    cap+=badge(84,28,12,shade)+insignia(k,84,28,.77)
+    mantle=P('M116 74Q152 66 162 113L184 181 157 167 149 186 123 154Z',shade)
+    mantle+=L('M148 102L173 170 153 160 150 172',trim,4)
+    if k==20:
+        mantle=P('M106 76L183 82 161 94 189 114Q153 117 112 102Z',coat)
+        mantle+=path('M168 95L187 113 160 105Z','#fff4db')
+    if k==21: mantle=P('M117 69L158 54 148 70 173 77 120 113Z',trim)
+    body=mantle+P('M63 82L97 70 136 76 152 107 135 129 148 170 108 174 95 156 85 174 52 166 63 132 51 116Z',coat)
+    body+=path('M131 91L141 116 130 128 137 164 104 147Z',shade)
+    body+=P('M66 83L122 70 108 112 91 135Z',shade)
+    body+=P('M57 72L94 92 128 70 122 91 94 109 84 98Z',trim)
+    body+=P('M112 77L135 83 82 144 65 137Z','#ede4bf')
+    for i in range(4): body+=badge(119-10*i,91+11*i,4,[coat,shade,trim,hat][i])
+    body+=P('M59 132L135 128 139 141 57 146Z','#452d2b')+P('M83 132H103V143H83Z',gold)
+    body+=L('M57 160L81 166 M107 165L141 161',trim,4)
+    if k>=22: body+=emblem(8,114,121,.68)
+    if k>=17: body+=P('M115 75L146 76 157 90 127 94Z',gold)+L('M131 93V102M139 93V105M148 91V101',trim,4)
+    arm=P('M57 79L83 98 56 137 36 131 38 107 47 106Z',shade)
+    arm+=P('M46 85L63 75 84 83 76 104 44 107Z',coat)+insignia(k,63,91,.7)
+    arm+=P('M52 107L47 135 22 130 19 114 31 105 38 110Z','#603e37')+L('M47 109L43 130',gold,4)
+    back=P('M131 90L148 89 165 122 146 151 125 141 142 120Z',coat)
+    back+=P('M134 128L154 143 141 155 120 140Z','#563a33')+L('M141 126L157 136',trim,3)
+    leg=P('M81 148H115L110 216H85Z',shade)
+    leg+=P('M81 182L113 179 110 209 114 227 62 228Q60 214 83 208Z','#3d2c30')
+    leg+=L('M84 190L110 187 M68 222H111',trim,4)+badge(100,202,5,gold)
+    if k==21:
+        gear=P('M1 113L67 118 64 161 0 156Z',shade)
+        gear+=L('M0 114L67 119M0 156L64 162',gold,8)+L('M4 119L13 151 27 121 39 154 53 126 60 155',trim,4)
+        gear+=L('M33 113L-1 68',ink,8)+L('M33 113L-1 68',gold,4)+badge(-1,68,7,'#fff4d0')
+    elif k in (16,20):
+        gear=P('M13 134L36 116 54 136 48 172 10 171Z',shade)
+        gear+=P('M16 139L34 124 47 140 43 162 18 162Z',coat)+insignia(k,31,149,.94)
+        gear+=L('M6 168H55',gold,5)
+    else:
+        gear=L('M38 205L32 27',ink,10)+L('M38 205L32 27','#ad7747',5)
+        if k==15:
+            gear+=badge(32,29,15,trim)+insignia(k,32,29,.86)
+        elif k==18:
+            gear+=P('M31 73Q-16 53 1 11L17 29 34 0 39 30 66 17 51 55Z',coat)
+            gear+=insignia(k,31,37,1.51)
+        elif k==19:
+            gear+=badge(30,39,24,shade)+insignia(k,30,39,1.65)+L('M7 68Q31 91 55 67',trim,5)
+        else:
+            gear+=P('M31 27L-26 31 -15 51 -24 86 32 78Z',coat)
+            gear+=L('M-18 37L31 33M-16 78L31 70',trim,4)
+            gear+=insignia(k,6,54,1.19)+badge(32,22,8,gold)
+    near=group(leg,'translate(-16 0)')
+    far=group(leg,'translate(16 0)')
+    if not adult:
+        body=group(body,'translate(14 0) scale(.86 1)')
+    return head,cap,body,arm,back,near,far,gear
+
 @lru_cache(None)
 def components(k):
+    if k>=len(PALETTES): return command_parts(k)
     coat,shade,scarf,hat,skin,hair=PALETTES[k]
     shorts='#172f58' if k<3 else '#364632'
     leg=P('M89 148H110L108 218H87Z',skin)
@@ -225,13 +371,13 @@ def components(k):
 PIVOTS=[(95,54),(94,26),(105,120),(54,105),(138,117),(76,192),(108,192),(34,118)]
 def scout(k,phase,step=0,action=0):
     head,hat,body,arm,back,near,far,gear=components(k)
-    swing=step*{10:39,11:33,12:20,13:24,14:19}.get(k,30 if k<3 else 26)
+    swing=step*{10:39,11:33,12:20,13:24,14:19,16:21,17:20,19:22,20:41,21:30,22:35}.get(k,30 if k<3 else 26)
     legs=group(far,f'rotate({swing} 114 154)')+group(near,f'rotate({-swing} 82 154)')
     head_angle=math.sin(phase)*3.7-action*10
     head_scale='translate(-4 -4) scale(1.05)' if k<3 else ''
     top=group(head+hat,f'rotate({head_angle} 95 75) '+head_scale)
     upper=body+group(back,f'rotate({step*14+action*19} 125 89)')+top
-    hand=action*(49 if k in (1,4,7,12) else 32)+math.sin(phase)*4
+    hand=action*(49 if k in (1,4,7,12,16,20,21) else 32)+math.sin(phase)*4
     upper+=group(gear+arm,f'rotate({hand} 67 90)')
     bounce=math.sin(phase)*1.6-abs(step)*4+action*3
     return legs+group(upper,f'translate(0 {bounce}) rotate({-action*8} 95 140)')

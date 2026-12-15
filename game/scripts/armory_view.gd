@@ -1,9 +1,10 @@
 extends RefCounted
 ## A self-contained shop, including a solo brass gong for trying equipment.
-## Only this screen uses the original two collector sprites.
+## The two collector sprites are also used in the separate adult command post.
 const Armory=preload("res://scripts/armory.gd")
 const CABINET=preload("res://art/cabinet.png")
 const ORIGINALS={"prism":["Silicone Dildo",0],"comet":["G'lorp",1]}
+const PERKS={"prism":"Bouncy hits stun for longer","comet":"Stretches · drops burst eggs"}
 const PAPER=Color("#f7e8c9")
 const AMBER=Color("#ffb56b")
 const TEAL=Color("#a2c9bc")
@@ -47,15 +48,15 @@ func title_for(slot:int) -> String:
     if ORIGINALS.has(gear.key): return ORIGINALS[gear.key][0]
     return gear.name
 
-func paint_item(host,slot:int,anchor:Vector2,angle:float,scale_factor:float,length:=1.0) -> void:
+func paint_item(host,slot:int,anchor:Vector2,angle:float,scale_factor:float,length:=1.0,face:=1) -> void:
     var key:String=Armory.ITEMS[slot].key
     if ORIGINALS.has(key):
         var row:int=ORIGINALS[key][1]
-        host.draw_set_transform(anchor,angle,Vector2(length,1)*scale_factor)
+        host.draw_set_transform(anchor,angle*face,Vector2(face*length,1)*scale_factor)
         host.draw_texture_rect_region(CABINET,Rect2(-16,-34,144,88),Rect2(0,176*row,288,176))
         host.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
     else:
-        host.paint_gear(slot,anchor,angle,scale_factor,1,length)
+        host.paint_gear(slot,anchor,angle,scale_factor,face,length)
 
 func practice(host,slot:int) -> void:
     var key:String=Armory.ITEMS[slot].key
@@ -142,9 +143,10 @@ func paint(host) -> void:
     var using:bool=inventory.equipped==selected
     var affordable:bool=inventory.coins>=gear.price
     host.words(609,130,title_for(selected),26,PAPER,true)
-    host.words(610,152,gear.perk,15,TEAL)
+    host.words(610,152,PERKS.get(gear.key,gear.perk),15,TEAL)
     if ORIGINALS.has(gear.key):
-        host.words(610,172,"Arena form   ·   "+gear.name,14,AMBER,true)
+        var prefix:String="Alien silicone ovipositor" if gear.key=="comet" else "Silicone"
+        host.words(610,172,prefix+"   ·   Patrol: "+gear.name,13,AMBER,true)
     practice(host,selected)
     var stats=["Damage","Reach","Interval"]
     var values=[str(model.power+gear.bonus),str(gear.reach),("%.2f s"%(gear.delay*model.interval_factor))]

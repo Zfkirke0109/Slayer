@@ -1,6 +1,6 @@
 """Paint equipment once for both the armory labels and the knight's hand."""
 from illustration import path, circle, group, ink, gold, raster, knight
-from patrol import scout, PALETTES, PIVOTS, components
+from patrol import scout, PALETTES, COMMAND_COLORS, PIVOTS, components
 from PIL import Image
 from pathlib import Path
 import math
@@ -101,7 +101,7 @@ def gear(k):
     raise ValueError(k)
 
 def cabinet_item(k):
-    """Original artwork from 1.3. These two rows belong only to the standalone armory."""
+    """Original artwork from 1.3. Shared by the armory and the adult command post."""
     if k==9:
         # Bright, flexible novelty club with a silicone suction base.
         return (shape('M-9 -16Q-2 -20 5 -10Q25 -7 71 -10Q91 -16 97 -1Q98 14 77 12L6 10Q-5 20 -10 17Z','#d35c99')
@@ -129,10 +129,14 @@ def build():
             pic=raster(group(body,transform),128,128,2)
             atlas.paste(pic,(256*i,256*row))
     atlas.save(ART/'cast.png',optimize=True)
-    # Sixteen poses per rank in two actions of eight. Both textures fit GLES 3's 4096 limit.
+    # Sixteen poses per rank in two actions of eight. Split the poses so each dimension stays under 4096 pixels.
     ranks=Image.new('RGBA',(192*16,192*len(PALETTES)))
-    parts=Image.new('RGBA',(160*len(PIVOTS),160*len(PALETTES)))
-    for model in range(len(PALETTES)):
+    command=Image.new('RGBA',(192*16,192*len(COMMAND_COLORS)))
+    total=len(PALETTES)+len(COMMAND_COLORS)
+    parts=Image.new('RGBA',(160*len(PIVOTS),160*total))
+    assert max(*parts.size,*command.size,*ranks.size)<=4096
+    for model in range(total):
+        sheet,row=(ranks,model) if model<len(PALETTES) else (command,model-len(PALETTES))
         for i in range(16):
             phase=i*math.pi/4
             step=math.sin(phase) if i<8 else 0
@@ -140,12 +144,13 @@ def build():
             action=0 if i<8 else [0,-.20,-.36,-.46,-.51,-.37,1,.24][i-8]
             frame=scout(model,phase,step,action)
             transform='translate(64 122) scale(-.414 .414) translate(-100 -230)'
-            ranks.paste(raster(group(frame,transform),128,128,1.5),(192*i,192*model))
+            sheet.paste(raster(group(frame,transform),128,128,1.5),(192*i,192*row))
         for i,(svg,(x,y)) in enumerate(zip(components(model),PIVOTS)):
             transform=f'translate(40 40) scale(-.414 .414) translate({-x} {-y})'
             parts.paste(raster(group(svg,transform),80,80,2),(i*160,model*160))
     ranks.save(ART/'patrol.png',optimize=True)
     parts.save(ART/'parts.png',optimize=True)
+    command.save(ART/'command.png',optimize=True)
     build_items()
 
 def build_items():

@@ -345,15 +345,67 @@ func _initialize() -> void:
     ticks(dash_run,11)
     check(ram_target.hp==15,"ram dash deals damage once")
     var seen:Dictionary={}
-    for number in range(6):
+    var cycle:Array=[]
+    for number in range(60):
         var patrol=M.new()
         patrol.start_stage(number)
-        for role in patrol.wave:
-            var scout=patrol.spawn(role,1)
-            seen[scout.profile]=true
-            check(scout.profile in M.ROSTER[role],"uniform matches role")
-            if role==3: check(scout.profile==(8 if number==2 else 9),"alternating eagles")
-    check(seen.size()==15 and seen.size()==M.RANK_NAMES.size(),"all fifteen uniforms occur naturally")
+        var mixed:Dictionary={}
+        var clips:=0
+        var count:=0
+        for tick in 9000:
+            if patrol.mode==M.Mode.SHOP: break
+            if patrol.intro_left>0:
+                clips+=1
+                var before_intro:float=patrol.stage_time
+                var at_hp:int=patrol.hp
+                patrol.attack()
+                patrol.jump()
+                patrol.evade()
+                ticks(patrol,24)
+                check(patrol.intro_left>0 and patrol.stage_time==before_intro and patrol.hp==at_hp and patrol.slash<=0,"cinematic freezes combat")
+                if number<30: patrol.end_intro()
+                else: ticks(patrol,211)
+                check(patrol.intro_left==0 and patrol.enemies.size()==1,"one boss after skip or timeout")
+            for scout in patrol.enemies:
+                if scout.hp<=0: continue
+                count+=1
+                seen[scout.profile]=true
+                if scout.kind==3:
+                    cycle.append(scout.profile)
+                    check(scout.profile==M.Captains.profile(number),"boss schedule")
+                elif not patrol.command_post:
+                    mixed[scout.profile]=true
+                if patrol.command_post:
+                    check(scout.profile in M.Captains.LEADERS,"command post only admits adult leaders")
+                var coins_before:int=patrol.bag.coins
+                patrol.deal_hit(scout,999)
+                if scout.kind==3: check(patrol.bag.coins==coins_before+100,"boss pays 100 once")
+            patrol.step(1.0/60,0)
+            patrol.events.clear()
+        check(count==patrol.wave.size() and patrol.mode==M.Mode.SHOP,"every roster reaches armory")
+        check(clips==(1 if number%3==2 else 0),"one face-off on each third round")
+        if number%9==4:
+            for member in 17: check(mixed.has(member),"full roster muster")
+        check(patrol.command_post==(patrol.boss_profile in M.Captains.LEADERS),"post only in adult encounters")
+    check(seen.size()==25 and seen.size()==M.RANK_NAMES.size(),"all models occur in live waves")
+    check(cycle==M.Captains.ORDER+M.Captains.ORDER,"two rotations of ten unique bosses")
+    check(M.Captains.CARDS.size()==10 and cycle.slice(0,10).filter(func(id):return id in M.Captains.LEADERS).size()==3,"three adult and seven scout bosses")
+    for id in M.Captains.ORDER:
+        var duel=M.new()
+        var leader=duel.spawn(3,-1,id)
+        for move in M.Captains.CARDS[id][M.Captains.PATTERN]:
+            var starting_x:float=duel.x
+            leader.x=starting_x+121
+            duel.shots.clear()
+            var signal_text=M.Captains.signal_for(leader)
+            duel.release_attack(leader)
+            if move=="rush": check(leader.x==starting_x+9 and signal_text=="EVADE","rush moves the boss")
+            elif move in ["flare","twin","roll"]:
+                check(duel.shots.size()=={"flare":1,"twin":2,"roll":3}[move] and signal_text=="DUCK","high volley size")
+                for shot in duel.shots: check(shot.h>48,"volley is duckable")
+            else:
+                check(duel.shots.size()>=2 and signal_text=="JUMP","ground wave cue")
+                for shot in duel.shots: check(shot.kind==1,"low wave pattern")
     for role in M.ROSTER.size():
         for profile in M.ROSTER[role]:
             var trial=M.new()
