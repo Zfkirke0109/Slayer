@@ -4,15 +4,20 @@ const GROUNDS = [preload("res://art/ground0.png"), preload("res://art/ground1.pn
     preload("res://art/ground3.png"), preload("res://art/ground4.png"), preload("res://art/ground5.png"),
     preload("res://art/ground6.png"), preload("res://art/ground7.png"), preload("res://art/ground8.png")]
 const Knockout=preload("res://scripts/knockout.gd")
-const PAGE_SIZE=9
+const ShopView=preload("res://scripts/armory_view.gd")
+var shop_view=ShopView.new()
+const PAGE_SIZE=10
+const BUY_ACTION=PAGE_SIZE
+const CONTINUE_ACTION=PAGE_SIZE+1
+const TRY_ACTION=PAGE_SIZE+4
 const PREVIOUS_PAGE=Rect2(356,25,62,51)
 const NEXT_PAGE=Rect2(514,25,62,51)
 var page:=0
 var knockout=Knockout.new()
 const GEAR = preload("res://art/gear.png")
 const Armory = preload("res://scripts/armory.gd")
-const BUY = Rect2(616,353,293,61)
-const CONTINUE = Rect2(615,443,295,60)
+const BUY = Rect2(610,352,308,61)
+const CONTINUE = Rect2(610,433,308,62)
 const OPEN_SHOP = Rect2(355,445,250,55)
 const PATROL = preload("res://art/patrol.png")
 const CAST = preload("res://art/cast.png")
@@ -126,8 +131,8 @@ func cue(name:String) -> void:
     if name=="cut":
         match inventory.item().key:
             "mower": name="mower"
-            "glorp","silicone": name="hatch"
-            "axe","hammer": name="smash"
+            "comet","claw","prism": name="hatch"
+            "axe","hammer","spring": name="smash"
             "saber","storm": name="saber"
     if muted or not SOUNDS.has(name) or players.is_empty(): return
     var player=players[sound_slot]
@@ -182,6 +187,7 @@ func _physics_process(dt:float) -> void:
     if fps_time>.55:
         fps_time=0.0
         fps_sample=Engine.get_frames_per_second()
+    if m.mode==Model.Mode.SHOP: shop_view.tick(self,dt)
     if m.mode==Model.Mode.PLAY:
         var left=held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
         var right=held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
@@ -244,7 +250,7 @@ func _notification(what:int) -> void:
     elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
         if m.mode==Model.Mode.PLAY or m.mode==Model.Mode.PAUSE: toggle_pause()
         elif m.mode==Model.Mode.GUIDE: overlay_action(0)
-        elif m.mode==Model.Mode.SHOP: overlay_action(10)
+        elif m.mode==Model.Mode.SHOP: overlay_action(CONTINUE_ACTION)
         else: get_tree().quit()
 
 func action_at(p:Vector2) -> String:
@@ -264,31 +270,43 @@ func act(action:String) -> void:
 
 func focus_shop() -> void:
     selection=inventory.equipped
-    page=int(selection/PAGE_SIZE)
-    overlay_choice=selection%PAGE_SIZE
+    for i in Armory.PAGES.size():
+        var pos:int=Armory.PAGES[i].find(selection)
+        if pos>=0:
+            page=i
+            overlay_choice=pos
+            break
+    shop_view.reset()
     release_inputs()
 
+func choose_card(slot:int) -> void:
+    var item:int=Armory.PAGES[page][slot]
+    if item!=selection: shop_view.reset()
+    selection=item
+    overlay_choice=slot
+
 func change_page(direction:int) -> void:
-    page=posmod(page+direction,ceili(float(Armory.ITEMS.size())/PAGE_SIZE))
-    selection=page*PAGE_SIZE
-    overlay_choice=0
+    page=posmod(page+direction,Armory.PAGES.size())
+    choose_card(0)
     cue("dash")
 
 func card_rect(i:int) -> Rect2:
-    return Rect2(38+(i%3)*182,105+floori(i/3.0)*132,171,121)
+    return Rect2(29+(i%2)*277,100+floori(i/2.0)*84,267,76)
 
 func overlay_action(i:int) -> void:
     match m.mode:
         Model.Mode.SHOP:
-            if i>=0 and i<PAGE_SIZE:
-                selection=i+page*PAGE_SIZE
-                overlay_choice=i
-            elif i==11 or i==12:
-                change_page(-1 if i==11 else 1)
-            elif i==9 and selection!=inventory.equipped:
+            if i>=0 and i<PAGE_SIZE: choose_card(i)
+            elif i==TRY_ACTION:
+                shop_view.try_swing(self,selection)
+                overlay_choice=Armory.PAGES[page].find(selection)
+            elif i==CONTINUE_ACTION+1 or i==CONTINUE_ACTION+2:
+                change_page(-1 if i==CONTINUE_ACTION+1 else 1)
+            elif i==BUY_ACTION and selection!=inventory.equipped:
                 if m.buy(selection): save_settings()
                 else: cue("warning")
-            elif i==10:
+            elif i==CONTINUE_ACTION:
+                shop_view.reset()
                 m.leave_shop()
                 overlay_choice=0
                 release_inputs()
@@ -324,7 +342,7 @@ func overlay_tap(p:Vector2) -> void:
     match m.mode:
         Model.Mode.SHOP:
             for i in PAGE_SIZE: choices.append(card_rect(i))
-            choices.append_array([BUY,CONTINUE,PREVIOUS_PAGE,NEXT_PAGE])
+            choices.append_array([BUY,CONTINUE,PREVIOUS_PAGE,NEXT_PAGE,ShopView.TRY_RECT])
         Model.Mode.SUPPLY: choices=SUPPLIES
         Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE]
         Model.Mode.GUIDE: choices=[BACK]
@@ -350,26 +368,26 @@ func pointer(id:int,p:Vector2,pressed:bool) -> void:
 
 func shop_key(key:int) -> void:
     if key in [KEY_ESCAPE,KEY_BACKSPACE]:
-        overlay_action(10)
+        overlay_action(CONTINUE_ACTION)
     elif key in [KEY_Q,KEY_PAGEUP,KEY_E,KEY_PAGEDOWN]:
         change_page(-1 if key in [KEY_Q,KEY_PAGEUP] else 1)
-    elif key>=KEY_1 and key<=KEY_9:
-        overlay_action(key-KEY_1)
+    elif key>=KEY_1 and key<=KEY_9: choose_card(key-KEY_1)
+    elif key==KEY_0: choose_card(9)
+    elif key==KEY_T: overlay_action(TRY_ACTION)
     elif key in [KEY_ENTER,KEY_SPACE]:
-        overlay_action(9 if overlay_choice<9 else overlay_choice)
+        overlay_action(BUY_ACTION if overlay_choice<PAGE_SIZE else overlay_choice)
     elif key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D,KEY_UP,KEY_W,KEY_DOWN,KEY_S,KEY_TAB]:
         var i:=overlay_choice
-        if key==KEY_TAB:
-            i=(i+1)%11
-        elif i>=9:
-            if key in [KEY_LEFT,KEY_A]: i=selection%PAGE_SIZE
-            else: i=19-i
-        elif key in [KEY_LEFT,KEY_A]: i=posmod(i-1,9)
-        elif key in [KEY_RIGHT,KEY_D]: i=9 if i%3==2 else i+1
-        elif key in [KEY_UP,KEY_W]: i=posmod(i-3,9)
-        else: i=10 if i>=6 else i+3
-        overlay_choice=i
-        if i<9: selection=i+page*PAGE_SIZE
+        if key==KEY_TAB: i=(i+1)%(CONTINUE_ACTION+1)
+        elif i>=PAGE_SIZE:
+            if key in [KEY_LEFT,KEY_A]: i=Armory.PAGES[page].find(selection)
+            else: i=CONTINUE_ACTION if i==BUY_ACTION else BUY_ACTION
+        elif key in [KEY_LEFT,KEY_A]: i=posmod(i-1,PAGE_SIZE)
+        elif key in [KEY_RIGHT,KEY_D]: i=BUY_ACTION if i%2 else i+1
+        elif key in [KEY_UP,KEY_W]: i=posmod(i-2,PAGE_SIZE)
+        else: i=CONTINUE_ACTION if i>=PAGE_SIZE-2 else i+2
+        if i<PAGE_SIZE: choose_card(i)
+        else: overlay_choice=i
 
 func _input(e:InputEvent) -> void:
     if e is InputEventScreenTouch:
@@ -395,6 +413,7 @@ func _input(e:InputEvent) -> void:
             elif key==KEY_Q:
                 if not m.cycle_owned(-1): swap_hint=1.4
             elif key>=KEY_1 and key<=KEY_9: m.select_owned(key-KEY_1)
+            elif key==KEY_0: m.select_owned(Armory.PAGES[0][9])
             elif key in SHORTCUTS: m.select_owned(SHORTCUTS.find(key))
         elif m.mode==Model.Mode.PAUSE and key==KEY_G:
             overlay_action(3)
@@ -408,7 +427,7 @@ func _input(e:InputEvent) -> void:
         if m.mode==Model.Mode.SHOP:
             var keys={JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_UP:KEY_UP,
                 JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
-                JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,
+                JOY_BUTTON_X:KEY_T,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,
                 JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E}
             shop_key(keys.get(e.button_index,0))
         elif m.mode==Model.Mode.GUIDE:
@@ -479,7 +498,7 @@ func game_world() -> void:
             if e.kind==3: draw_arc(Vector2(e.x,Model.GROUND),36+15*(1-e.timer),PI,TAU,23,AMBER,2)
         var frame:int=int(e.phase)%8
         if e.state=="tell":
-            frame=8+clampi(int((1-e.timer/Model.WINDUP[e.kind])*6),0,5)
+            frame=8+clampi(int((1-e.timer/m.windup(e.kind))*6),0,5)
         elif e.state=="recover":
             frame=14 if e.timer>.28 else 15
         patrol_actor(e.profile,frame,Vector2(e.x,Model.GROUND-e.h),e.face,sz,e.flash)
@@ -526,7 +545,22 @@ func held_gear() -> void:
     var angle:float=-.76
     var size:=1.0
     var extension:=1.0
-    if key=="glorp":
+    if key=="comet":
+        # A floating core travels on an arc of starlight. Its center follows the live reach.
+        angle=lerpf(-.56,.36,progress) if active else -.35
+        if m.ducking: angle=-.17
+        var radius:float=41.0+148.0*m.stretch()
+        var ray:=Vector2(m.facing*cos(angle),sin(angle))
+        var tip:=hand+ray*radius
+        for i in 10:
+            var u:=i/10.0
+            var p:=hand.lerp(tip,u)
+            p.y+=sin(u*PI)*cos(local_time*8+u*7)*6
+            draw_circle(p,2+u*4,Color(.65,.51,.98,.38+u*.48))
+        var scale_factor:=.72+.28*m.stretch()
+        paint_gear(inventory.equipped,tip-ray*60*scale_factor,angle,scale_factor,m.facing)
+        return
+    if key=="claw":
         angle=lerpf(-.67,.58,progress) if active else -.46
         if m.ducking: angle=-.14
         var reach:float=41.0+148.0*m.stretch()
@@ -562,7 +596,7 @@ func held_gear() -> void:
         angle=-.07
         size=.79+.24*sin(progress*PI) if active else .79
     elif active:
-        if key=="silicone": extension=.94+.14*sin(progress*TAU)
+        if key=="spring": extension=.94+.14*sin(progress*TAU)
         var direction:=1 if m.combo_step!=2 else -1
         angle=lerpf(-1.53,.52,progress if direction==1 else 1-progress)
         if m.ducking: angle=lerpf(-.77,-.14,progress if direction==1 else 1-progress)
@@ -571,6 +605,7 @@ func held_gear() -> void:
             start=PI-start
             angle=PI-angle
         var glow:=Color(.98,.82,.51,.65)
+        if key=="prism": glow=Color("#ff85d5")
         if key in ["saber","storm"]:glow=Color(.36,.91,1,.85)
         draw_arc(hand,inventory.item().reach-20,start,angle,18,glow,3,true)
         if m.facing<0:angle=PI-angle
@@ -600,7 +635,8 @@ func hud() -> void:
     words(561,44,str(inventory.coins),20,AMBER,true)
     words(527,72,inventory.item().name,15,PAPER,true)
     box(Rect2(20,15,277,73),Color("#13272bee"),Color("#526d69"))
-    words(33,39,"ENDLESS   ·   ROUND %d" % (m.stage+1),15,TEAL,true)
+    words(33,39,"ROUND %d" % (m.stage+1),15,TEAL,true)
+    words(163,39,"PACE +%d%%"%floori(m.tempo*100+.0001),14,AMBER,true,120,HORIZONTAL_ALIGNMENT_RIGHT)
     words(33,69,Model.NAMES[m.arena],23,PAPER,true)
     box(Rect2(314,15,189,73),Color("#13272bee"),Color("#526d69"))
     words(327,40,"VITALITY    %d / %d" % [m.hp,m.max_hp],15,PAPER,true)
@@ -676,58 +712,6 @@ func draw_controls() -> void:
                 paint_gear(inventory.equipped,p+Vector2(-18,-16 if mower else 6),0 if mower else -.54,.45)
             words(r.position.x,c.y+25,key.to_upper(),17,col,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
-func shop_overlay() -> void:
-    draw_rect(Rect2(0,0,960,540),Color("#0b1b20"))
-    draw_rect(Rect2(590,94,346,420),Color("#10262b"))
-    draw_line(Vector2(38,92),Vector2(935,92),Color("#456160"),1.5)
-    words(36,55,"Camp armory",35,PAPER,true)
-    button(PREVIOUS_PAGE,"‹")
-    button(NEXT_PAGE,"›")
-    words(420,58,"%d / 2"%(page+1),20,PAPER,true,92,HORIZONTAL_ALIGNMENT_CENTER)
-    words(39,82,"Round %d   ·   +%d coins this round"%[m.stage+1,m.round_coins],17,TEAL)
-    coin_mark(Vector2(731,51))
-    words(751,59,"%d coins"%inventory.coins,23,AMBER,true)
-    for slot in PAGE_SIZE:
-        var i:int=slot+page*PAGE_SIZE
-        var item:Dictionary=Armory.ITEMS[i]
-        var r:=card_rect(slot)
-        var selected:=selection==i
-        var owned:bool=inventory.owned.has(item.key)
-        var status:String="Equipped" if inventory.equipped==i else ("Owned" if owned else "%d coins"%item.price)
-        box(r,Color("#304b48") if selected else Color("#1a3135"),AMBER if selected else Color("#496762"))
-        if selected:draw_rect(Rect2(r.position,Vector2(4,r.size.y)),AMBER)
-        var c:=r.get_center()
-        var span:float=[72,49,72,110,70,90,82,94,77,87,77,77,80,70,82,105,82,85][i]
-        var icon_y:float=-5 if i in [5,11,14,16,17] else -13
-        if i==6: icon_y=-47
-        if i==12: icon_y=-27
-        paint_gear(i,c+Vector2(-span*.43,icon_y),0 if i in [6,12] else -.28,.85)
-        words(r.position.x,r.position.y+85,item.name,18,PAPER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-        words(r.position.x,r.position.y+108,status,15,TEAL if owned else AMBER,true,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-    var gear:Dictionary=Armory.ITEMS[selection]
-    var mine:bool=inventory.owned.has(gear.key)
-    var using:bool=inventory.equipped==selection
-    var affordable:bool=inventory.coins>=gear.price
-    words(615,136,gear.name,30,PAPER,true)
-    words(615,169,gear.perk,16,TEAL)
-    if gear.key=="glorp": words(615,190,"Alien claw · 3rd swing bursts",14,AMBER)
-    var stats=["Damage","Reach","Attack interval"]
-    var values=[str(m.power+gear.bonus),str(gear.reach),("%.2f s"%(gear.delay*m.interval_factor))]
-    for i in 3:
-        var y:=213+i*44
-        words(616,y,stats[i],17,PAPER)
-        words(785,y,values[i],18,AMBER,true,120,HORIZONTAL_ALIGNMENT_RIGHT)
-        draw_line(Vector2(616,y+13),Vector2(907,y+13),Color("#385451"))
-    var caption:="Buy & equip · %d"%gear.price
-    if using: caption="Equipped"
-    elif mine: caption="Equip"
-    elif not affordable: caption="Need %d more coins"%(gear.price-inventory.coins)
-    var enabled:bool=not using and (mine or affordable)
-    box(BUY,AMBER if enabled else Color("#254144"),PAPER if overlay_choice==9 else Color("#69827c"))
-    words(BUY.position.x,392,caption,20,INK if enabled else TEAL,true,BUY.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-    button(CONTINUE,"Supply chest  ›" if m.shop_return==Model.Mode.SUPPLY else "Back to results",overlay_choice==10)
-    if save_error: words(40,522,"Could not save progress on this device.",16,AMBER)
-
 func field_guide() -> void:
     draw_rect(Rect2(0,0,960,540),Color("#0e2025"))
     words(33,56,"Patrol field guide",33,PAPER,true)
@@ -748,9 +732,6 @@ func overlay() -> void:
         field_guide()
         return
     draw_rect(Rect2(0,0,960,540),Color(.04,.10,.12,.90))
-    if m.mode==Model.Mode.SHOP:
-        shop_overlay()
-        return
     var tag=""
     var title=""
     var note=""
@@ -767,6 +748,10 @@ func overlay() -> void:
     words(40,150,title,48,PAPER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
     words(35,192,note,19,TEAL,false,890,HORIZONTAL_ALIGNMENT_CENTER)
     if m.mode==Model.Mode.SUPPLY:
+        var next:int=m.stage+1
+        var pct:int=floori(Model.pace_bonus(next)*100+.0001)
+        var coming:String="Next   ·   %s    /    Patrol pace +%d%%"%[Model.NAMES[next%Model.NAMES.size()],pct]
+        words(50,421,coming,19,AMBER,true,860,HORIZONTAL_ALIGNMENT_CENTER)
         var choices=m.upgrade_choices()
         for i in 3:
             var r:Rect2=SUPPLIES[i]
@@ -792,6 +777,10 @@ func overlay() -> void:
 
 func _draw() -> void:
     if not font: return
+    # Exclusive draw path: the collector cabinet has its own opaque background.
+    if m.mode==Model.Mode.SHOP:
+        shop_view.paint(self)
+        return
     game_world()
     hud()
     if m.mode!=Model.Mode.PLAY: overlay()

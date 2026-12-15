@@ -70,7 +70,7 @@ func make_wave(number:int) -> Array:
     var rng:=RandomNumberGenerator.new()
     rng.seed=number*7919+17
     var lineup:Array=[]
-    var count:=mini(20,7+int(number/2.0))+rng.randi_range(0,2)
+    var count:=mini(22,8+int(number/2.0))
     for i in count:
         var kind:=rng.randi_range(0,2)
         if i>0 and kind==2 and lineup.back()==2: kind=rng.randi_range(0,1)
@@ -127,10 +127,26 @@ var shots: Array = []
 var events: Array = []
 var hit_ids: Dictionary = {}
 var next_id := 1
+var tempo:=0.0
+
+# Stage zero is round one. Add two points per round for the first 30 increases.
+# The tail keeps growing toward +85% without eventually making tells unreadable.
+static func pace_bonus(number:int) -> float:
+    if number<=30: return maxf(0,number*.02)
+    var extra:float=number-30
+    return .60+.25*extra/(extra+12.5)
+
+func windup(kind:int) -> float:
+    return WINDUP[kind]/(1.0+.24*tempo)
+
+func entry_interval() -> float:
+    return 1.75/(1.0+2.05*tempo)
+
 
 func start_stage(number: int) -> void:
     round_coins = 0
     stage = number
+    tempo = pace_bonus(number)
     rank_counts.fill(0)
     ducking = false
     pending_slot = -1
@@ -148,7 +164,7 @@ func start_stage(number: int) -> void:
     stage_time = 0.0
     stage_kills = 0
     queue_index = 0
-    spawn_in = .95
+    spawn_in = .95/(1.0+.35*tempo)
     invuln = 0.6
     slash = 0.0
     slash_cd = 0.0
@@ -248,12 +264,12 @@ func strike() -> void:
     var reach:float=gear.reach+(26 if finish else 0)
     var rear:float=reach if gear.key in ["scythe","sun"] or (gear.key=="hammer" and finish) else 17.0
     if gear.key=="storm" and finish: reach=265.0
-    if gear.key=="glorp":
+    if gear.key in ["claw","comet"]:
         reach=68.0+(gear.reach-68.0)*stretch()
         if finish and stretch()>.94 and not egg_launched:
             egg_launched=true
             eggs.append({"x":clampf(x+facing*reach,18,942),"h":height+52.0,
-                "vy":120.0,"v":facing*88.0})
+                "vy":120.0,"v":facing*88.0,"wide":gear.key=="comet"})
     if gear.key in ["saber","parasol"]:
         for shot in shots:
             var distance:float=(shot.x-x)*facing
@@ -275,13 +291,16 @@ func strike() -> void:
             match gear.key:
                 "axe": shove+=26.0
                 "mower": shove=3.0
+                "claw": shove=-minf(47.0,maxf(0,absf(along)-35.0))
+                "spring":
+                    if finish: shove+=69.0
                 "hook": shove=-minf(65.0,maxf(0,absf(along)-32.0))
             foe.x=clampf(foe.x+signf(foe.x-x)*shove,-22,982)
-            foe.stun=.62 if gear.key=="silicone" else .19
+            foe.stun=.62 if gear.key=="prism" else .19
             if foe.state=="tell": foe.state="chase"
         var motion:="sweep"
         if ducking or gear.key=="mower": motion="low"
-        elif gear.key in ["hammer","ram"] or height>10: motion="slam"
+        elif gear.key in ["hammer","ram","spring"] or height>10: motion="slam"
         elif finish or gear.key in ["storm","star"]: motion="burst"
         elif combo_step==2: motion="lift"
         deal_hit(foe,amount,motion)
@@ -320,7 +339,7 @@ func advance_specials(dt:float) -> void:
         if egg.h>0: continue
         emit_cue("hatch",egg.x,14)
         for foe in enemies:
-            if absf(foe.x-egg.x)<108: deal_hit(foe,power+2,"burst")
+            if absf(foe.x-egg.x)<(144 if egg.wide else 108): deal_hit(foe,power+2,"burst")
     eggs=eggs.filter(func(egg): return egg.h>0)
 
 func damage(amount: int, origin: float) -> void:
@@ -346,7 +365,7 @@ func damage(amount: int, origin: float) -> void:
         emit_cue("fall",x)
 
 func launch(px:float, h:float, speed:float, kind:int) -> void:
-    shots.append({"x":px,"h":h,"v":speed,"kind":kind,"age":0.0})
+    shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0})
 
 func release_attack(e:Dictionary) -> void:
     match int(e.kind):
@@ -364,7 +383,8 @@ func release_attack(e:Dictionary) -> void:
             e.h=0.0
             if absf(x-e.x)<66 and height<57: damage(1,e.x)
     e.state="recover"
-    e.timer=1.3 if e.kind==3 else (1.15 if e.kind==2 else 0.68)
+    var recovery:float=[.68,.68,1.15,1.30][e.kind]
+    e.timer=recovery/(1.0+.36*tempo)
 
 func advance_foe(e:Dictionary, dt:float) -> void:
     e.flash=maxf(0,e.flash-dt)
@@ -379,7 +399,7 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     if e.state!="chase":
         e.timer-=dt
         if e.profile==6 and e.state=="tell":
-            e.h=24*sin(PI*clampf(1.0-e.timer/WINDUP[0],0,1))
+            e.h=24*sin(PI*clampf(1.0-e.timer/windup(0),0,1))
         if e.timer<=0:
             if e.state=="tell": release_attack(e)
             else: e.state="chase"
@@ -389,10 +409,10 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     var target:float=[42.0,57.0,212.0,155.0][e.kind]
     if e.profile==6: target=78.0
     if absf(gap)>target or e.x<8 or e.x>952:
-        e.x+=e.face*SPEED[e.kind]*GAIT[e.profile]*dt*(1.0+minf(.62,stage*.018))
+        e.x+=e.face*SPEED[e.kind]*GAIT[e.profile]*dt*(1.0+tempo)
     else:
         e.state="tell"
-        e.timer=WINDUP[e.kind]
+        e.timer=windup(e.kind)
         if e.kind==3: emit_cue("warning",e.x,54)
 
 func take_upgrade(choice:int) -> void:
@@ -458,8 +478,7 @@ func step(dt:float, move:float) -> void:
             spawn(kind,1 if queue_index%2==(stage%2) else -1)
             queue_index+=1
             # Pairs enter from opposite wings. Leave a short break before the next pair.
-            var interval:float=1.75 if stage==0 else maxf(.76,1.48-maxi(0,stage-2)*.04)
-            spawn_in=interval*(.58 if queue_index%2==1 else 1.32)
+            spawn_in=entry_interval()*(.58 if queue_index%2==1 else 1.32)
     for e in enemies:
         if e.hp>0: advance_foe(e,dt)
         if mode==Mode.LOST: return

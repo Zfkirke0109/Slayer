@@ -60,7 +60,7 @@ func run_checks() -> void:
     game.inventory.equipped=0
     game.m.round_coins=41
     game.focus_shop()
-    tap(4,Vector2(101,410),true)
+    tap(4,Vector2(108,384),true)
     check(game.selection==6 and game.inventory.coins==16510,"tap previews without purchase")
     game.queue_redraw()
     await process_frame
@@ -70,17 +70,38 @@ func run_checks() -> void:
     tap(4,Vector2(760,380),true)
     check(game.inventory.coins==9010,"duplicate tap is free")
     tap(4,Vector2(541,44),true)
-    tap(4,Vector2(307,155),true)
-    check(game.selection==10 and game.page==1,"preview G'lorp")
+    check(game.selection==18 and game.page==1,"collector pair on page two")
+    check(game.shop_view.title_for(18)=="Silicone Dildo" and game.shop_view.title_for(19)=="G'lorp","original labels")
+    for i in range(2):
+        for slot in range(10):
+            var item:int=game.Armory.PAGES[game.page][slot]
+            tap(6,game.card_rect(slot).get_center(),true)
+            check(game.selection==item,"armory grid selects the matching slot")
+            if slot in [0,1,9]: game.shop_key(KEY_T)
+            await process_frame
+            check(game.inventory.coins==9010,"previews never debit")
+        game.shop_key(KEY_E)
+    tap(4,Vector2(414,139),true)
+    check(game.selection==19 and game.page==1,"preview G'lorp")
     game.queue_redraw()
     await process_frame
     await snap("second-page")
+    tap(5,Vector2(759,235),true)
+    for frame in 17: await physics_frame
+    check(game.shop_view.chain==1 and game.inventory.coins==9010 and game.m.mode==Model.Mode.SHOP,"play a trial before buying")
+    await snap("gong")
+    tap(4,Vector2(415,216),true)
+    check(game.selection==10 and game.shop_view.chain==0,"separate claw selection")
     tap(4,Vector2(760,380),true)
     check(game.inventory.equipped==10 and game.inventory.coins==10,"second-page transaction")
     game.shop_key(KEY_Q)
     game.shop_key(KEY_E)
-    game.shop_key(KEY_2)
+    game.shop_key(KEY_4)
     check(game.selection==10 and game.page==1,"keyboard paging")
+    game.shop_key(KEY_2)
+    game.shop_key(KEY_ENTER)
+    check(game.inventory.coins==10 and game.inventory.equipped==10,"denied collector purchase")
+    game.shop_key(KEY_4)
     tap(4,Vector2(747,470),true)
     check(game.m.mode==Model.Mode.SUPPLY,"continue to chest")
     tap(4,Vector2(220,285),true)
@@ -188,7 +209,33 @@ func run_checks() -> void:
     check(fx.floors.is_empty(),"new run clears old arenas")
     check(game.m.bag.coins==15 and game.m.bag.equipped==10,"retry keeps purchases")
     var loaded=ConfigFile.new()
-    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==15 and loaded.get_value("shop","equipped")=="glorp","persist the transaction")
+    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==15 and loaded.get_value("shop","equipped")=="claw","persist the transaction")
+    game.inventory.coins=11000
+    game.m.mode=Model.Mode.SUPPLY
+    game.m.shop()
+    game.focus_shop()
+    check(game.page==1 and game.selection==10 and game.overlay_choice==3,"shop reopens on equipped item")
+    game.shop_key(KEY_1)
+    game.shop_key(KEY_ENTER)
+    game.shop_key(KEY_2)
+    game.shop_key(KEY_ENTER)
+    check(game.inventory.equipped==19 and game.inventory.coins==0,"separate paid slots")
+    game.shop_key(KEY_ESCAPE)
+    game.overlay_action(0)
+    check(game.m.mode==Model.Mode.PLAY and game.inventory.item().name=="Void Comet","battle uses the field artwork")
+    game.m.spawn_in=100
+    game.m.invuln=0
+    game.m.stage_time=7
+    game.m.attack()
+    for tick in 10: await physics_frame
+    await snap("comet")
+    for tick in 19: await physics_frame
+    tap(3,Vector2(600,475),true)
+    tap(3,Vector2(600,475),false)
+    check(game.inventory.equipped==0,"wrap from last collectible to sword")
+    check(game.m.cycle_owned(-1) and game.m.cycle_owned(-1) and game.inventory.item().name=="Prism Fan","reverse cycling maps inventory to arena gear")
+    await process_frame
+    await snap("fan")
     DirAccess.remove_absolute(game.save_path)
     print("Presentation: ",game.driver_line," | ",game.adapter_line," | ",failed," failures")
     game.queue_free()

@@ -183,7 +183,7 @@ func _initialize() -> void:
         gear_test.attack()
         gear_test.strike()
         match slot:
-            9: check(scout.stun>.6,"extended stun")
+            9: check(scout.hp==0,"spring hammer bonus")
             11: check(scout.chill==2.0,"bell slow")
             13: check(gear_test.hp==5,"fang finisher heals")
             14: check(scout.hp==-5,"starfall doubles final damage")
@@ -214,6 +214,85 @@ func _initialize() -> void:
     legacy.set_value("shop","equipped","mower")
     restored.restore(legacy)
     check(restored.coins==85 and restored.equipped==6 and restored.purchase(6) and restored.coins==85,"legacy unlocks remain free")
+    # Both former releases kept the same key for each pair. Owned gear upgrades
+    # without changing unrelated balances, keys or future per-item purchases.
+    for old in ["silicone","glorp"]:
+        var expected:Array=["spring","prism"] if old=="silicone" else ["claw","comet"]
+        legacy.set_value("shop","owned",["sword",old,"mower"])
+        legacy.set_value("shop","equipped",old)
+        restored.restore(legacy)
+        check(restored.owned.size()==4 and restored.owned.has("mower"),"only one pair migrates")
+        check(restored.coins==85 and restored.item().key==expected[0],"keep equipped redesign and balance")
+        check(legacy.get_value("shop","owned").size()==3,"upgrade leaves source untouched")
+        for key in expected: check(restored.owned.has(key),"grant original and redesign")
+        var roundtrip=ConfigFile.new()
+        restored.write_to(roundtrip)
+        restored.restore(roundtrip)
+        check(restored.owned.size()==4 and not restored.owned.has(old),"reloading a migrated wallet is idempotent")
+    var catalog:Array=[]
+    for group in M.Armory.PAGES:
+        check(group.size()==10,"full shop page")
+        catalog.append_array(group)
+    catalog.sort()
+    check(catalog==range(20),"every slot displayed exactly once")
+    for slot in [9,10,18,19]:
+        var single=M.Armory.new()
+        single.coins=M.Armory.ITEMS[slot].price
+        check(single.purchase(slot) and single.coins==0,"independent item purchase")
+        var fresh=ConfigFile.new()
+        single.write_to(fresh)
+        single.restore(fresh)
+        check(single.owned.size()==2 and single.equipped==slot and single.coins==0,"new slot stays independent")
+        var special=M.new()
+        special.start_stage(0)
+        special.bag=single
+        var unit=special.spawn(1,-1)
+        unit.x=special.x+87
+        unit.hp=99
+        special.combo_step=2
+        special.chain_time=1
+        special.attack()
+        special.slash=special.swing_time*.5
+        special.strike()
+        match slot:
+            9: check(unit.x>special.x+170,"hammer finisher launches")
+            10: check(unit.x<special.x+87 and special.eggs.size()==1 and not special.eggs[0].wide,"claw pull and plasma")
+            18: check(unit.stun>.6,"fan stun")
+            19: check(special.eggs.size()==1 and special.eggs[0].wide,"wide comet burst")
+        if slot in [10,19]:
+            var neighbor=special.spawn(1,1)
+            neighbor.x=special.eggs[0].x+125
+            special.eggs[0].h=.01
+            special.eggs[0].vy=-100
+            special.advance_specials(1.0/60)
+            check((neighbor.hp<=0)==(slot==19),"wide burst reaches additional targets")
+    var curve=M.new()
+    var last_speed:=0.0
+    var last_gap:=2.0
+    var last_windup:=2.0
+    var last_recovery:=2.0
+    var last_projectile:=0.0
+    for number in range(200):
+        curve.start_stage(number)
+        var runner=curve.spawn(0,1)
+        runner.profile=3
+        runner.x=100
+        curve.advance_foe(runner,1.0/60)
+        var signal_scout=curve.spawn(2,1)
+        signal_scout.profile=2
+        curve.release_attack(signal_scout)
+        check(runner.x>last_speed and curve.entry_interval()<last_gap,"patrol movement and spacing ramp")
+        check(curve.windup(0)<last_windup and signal_scout.timer<last_recovery and curve.shots[0].v>last_projectile,"enemy timings track the ramp")
+        last_speed=runner.x
+        last_gap=curve.entry_interval()
+        last_windup=curve.windup(0)
+        last_recovery=signal_scout.timer
+        last_projectile=curve.shots[0].v
+    check(M.pace_bonus(0)==0 and is_equal_approx(M.pace_bonus(10),.20) and is_equal_approx(M.pace_bonus(30),.60),"pace landmarks")
+    curve.start_stage(999999)
+    check(curve.tempo<.85 and curve.windup(0)>.44 and curve.entry_interval()>.63,"late rounds remain readable")
+    curve.start_stage(0)
+    check(curve.tempo==0 and curve.entry_interval()==1.75,"fresh run returns to base pace")
     var infinite=M.new()
     for number in range(160):
         infinite.start_stage(number)
@@ -285,7 +364,7 @@ func _initialize() -> void:
     quick.start_stage(0)
     check(not quick.cycle_owned(1),"single item swap is a no-op")
     check(not quick.select_owned(2) and not quick.select_owned(-1),"switch respects locked items")
-    quick.bag.owned=["sword","mower","silicone","glorp"]
+    quick.bag.owned=["sword","mower","spring","claw"]
     quick.bag.coins=24
     quick.attack()
     var lockout:float=quick.slash_cd
@@ -298,7 +377,7 @@ func _initialize() -> void:
     quick.evade()
     check(quick.select_owned(9) and quick.bag.equipped==10,"dash cannot be converted to a different move")
     ticks(quick,13)
-    check(quick.bag.equipped==9 and quick.bag.item().name=="Spring Hammer","legacy key carries to spring hammer")
+    check(quick.bag.equipped==9 and quick.bag.item().name=="Spring Hammer","queued spring hammer")
     quick.mode=M.Mode.PAUSE
     check(not quick.cycle_owned(1),"no swap while paused")
     for motion in ["sweep","lift","low","slam","burst"]:

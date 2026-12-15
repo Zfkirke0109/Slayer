@@ -79,6 +79,43 @@ def gear(k):
         return staff+shape('M74 -30Q109 0 74 30L65 26 68 14 60 6 64 -5 59 -12 70 -20Z','#8fadc7')+line('M93 0L64 -5 M91 -4L68 -19 M90 4L69 14 M85 13L72 23','#28384c',2)+circle(92,0,4,gold)
     if k==17:
         return staff+shape('M27 0L15 -22 53 -12 43 -24 77 -16 92 0 77 16 43 24 53 12 15 22Z','#e25734')+shape('M52 0L66 -17 86 -12 96 0 86 12 66 17Z','#4e4057')+line('M66 -10L74 0 68 13 M74 0L88 -4','#ffbd50',3)
+    if k==18:
+        # A folding fan of pink crystals for the field.
+        gem=handle+edge
+        for j in range(-2,3):
+            ray=shape('M13 0L43 -9 65 0 43 9Z','#d74d9c',1.7)
+            ray+=path('M23 0L43 -7 60 0 42 -2Z','#ffd4ee')
+            gem+=group(ray,f'rotate({j*24} 13 0)')
+        gem+=shape('M16 0L42 -12 79 0 42 12Z','#ff8bcb')
+        gem+=path('M42 -10L74 0 42 1 24 0Z','#ffe2f7')
+        return gem+circle(20,0,7,ink)+circle(20,0,5,'#ffce62')
+    if k==19:
+        # A ring of orbiting shards around a comet, independent of its trail.
+        z=shape('M1 -22L56 -15 41 0 57 13 4 20 22 8 -3 0 25 -7Z','#633eae')
+        z+=path('M8 -17L47 -12 35 -3Z M9 15L45 9 41 3Z','#b89fff')
+        z+=circle(60,0,24,ink)+circle(60,0,21,'#8763dc')+circle(60,0,16,'#2c2158')
+        for j in range(4):
+            z+=group(shape('M54 -20L59 -31 67 -20Z','#dfcbff',1.5),f'rotate({j*90} 60 0)')
+        z+=circle(60,0,11,'#8df9a4')+circle(57,-3,5,'#eaffdd')
+        return z
+    raise ValueError(k)
+
+def cabinet_item(k):
+    """Original artwork from 1.3. These two rows belong only to the standalone armory."""
+    if k==9:
+        # Bright, flexible novelty club with a silicone suction base.
+        return (shape('M-9 -16Q-2 -20 5 -10Q25 -7 71 -10Q91 -16 97 -1Q98 14 77 12L6 10Q-5 20 -10 17Z','#d35c99')
+            +line('M4 6Q32 6 77 8','#913971',4)
+            +line('M72 -9Q64 -3 72 9','#7d3060',2)
+            +line('M12 -5L57 -6 M78 -6L87 -5','#ffc1db',3))
+    if k==10:
+        body=shape('M-10 -15Q0 -18 15 -8C34 -19 38 2 65 -9Q80 -16 90 0Q80 16 64 9C40 -2 35 19 14 8Q-1 19 -10 14Z','#7546ba')
+        body+=path('M4 5Q31 -8 52 0L80 -6Q58 6 38 6L20 10Z','#a990ef')
+        for j in range(5):
+            x=12+10*j
+            body+=line(f'M{x} -8q-8 8 1 16','#352661',2)
+            body+=circle(x,-4,2,'#9dffb4')
+        return body+shape('M59 -8L72 -19 69 -10 80 -13 89 -5 76 0Z M58 8L72 20 69 10 81 14 90 5 77 0Z','#b786ee')+circle(84,0,6,'#90ff9c')+circle(85,-2,2,'#f3ffe7')
     raise ValueError(k)
 
 def build():
@@ -109,8 +146,17 @@ def build():
             parts.paste(raster(group(svg,transform),80,80,2),(i*160,model*160))
     ranks.save(ART/'patrol.png',optimize=True)
     parts.save(ART/'parts.png',optimize=True)
-    strip=Image.new('RGBA',(288,18*176))
-    for k in range(18):
+    build_items()
+
+def build_items():
+    strip=Image.new('RGBA',(288,20*176))
+    for k in range(20):
         strip.paste(raster(group(gear(k),'translate(16 34)'),144,88,2),(0,k*176))
     strip.save(ART/'gear.png',optimize=True)
+    cabinet=Image.new('RGBA',(288,2*176))
+    for row in range(2):
+        art=group(cabinet_item(9+row),'translate(16 34)')
+        cabinet.paste(raster(art,144,88,2),(0,row*176))
+    cabinet.save(ART/'cabinet.png',optimize=True)
+
 if __name__=='__main__':build()

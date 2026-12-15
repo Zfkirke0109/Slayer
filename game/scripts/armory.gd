@@ -10,16 +10,21 @@ const ITEMS = [
     {"key":"mower", "name":"Lawn Mower", "price":7500, "bonus":0, "reach":87, "delay":.12, "perk":"Hold CUT to mow at full speed"},
     {"key":"saber", "name":"Light Saber", "price":11000, "bonus":1, "reach":122, "delay":.20, "perk":"Cut through incoming flares"},
     {"key":"storm", "name":"Storm Blade", "price":13500, "bonus":2, "reach":110, "delay":.29, "perk":"Third hit sends a lightning wave"},
-    {"key":"silicone", "name":"Spring Hammer", "price":2000, "bonus":1, "reach":101, "delay":.27, "perk":"Bouncy hits stun for longer"},
-    {"key":"glorp", "name":"G'lorp", "price":9000, "bonus":1, "reach":216, "delay":.39, "perk":"Extends · drops plasma orbs"},
+    {"key":"spring", "name":"Spring Hammer", "price":2000, "bonus":2, "reach":101, "delay":.35, "perk":"Finishers bounce foes away"},
+    {"key":"claw", "name":"Alien Claw", "price":9000, "bonus":1, "reach":216, "delay":.39, "perk":"Retracts with a pull · plasma burst"},
     {"key":"frost", "name":"Frost Bell", "price":5400, "bonus":1, "reach":119, "delay":.36, "perk":"Chills the patrol for 2 seconds"},
     {"key":"sun", "name":"Sun Disc", "price":7400, "bonus":1, "reach":108, "delay":.31, "perk":"Orbit hits foes on both sides"},
     {"key":"fang", "name":"Blood Fang", "price":8400, "bonus":1, "reach":88, "delay":.24, "perk":"Finishers heal on a knockout"},
     {"key":"star", "name":"Starfall", "price":10500, "bonus":2, "reach":98, "delay":.34, "perk":"Third hit deals double damage"},
     {"key":"hook", "name":"Void Hook", "price":6800, "bonus":1, "reach":174, "delay":.35, "perk":"Pull scouts into your combo"},
     {"key":"parasol", "name":"Iron Parasol", "price":12200, "bonus":1, "reach":102, "delay":.32, "perk":"Blocks waves and flares on swing"},
-    {"key":"ram", "name":"Meteor Ram", "price":14500, "bonus":2, "reach":106, "delay":.38, "perk":"Dash through foes to deal damage"}
+    {"key":"ram", "name":"Meteor Ram", "price":14500, "bonus":2, "reach":106, "delay":.38, "perk":"Dash through foes to deal damage"},
+    {"key":"prism", "name":"Prism Fan", "price":2000, "bonus":1, "reach":101, "delay":.27, "perk":"Fast strikes · extended stun"},
+    {"key":"comet", "name":"Void Comet", "price":9000, "bonus":1, "reach":216, "delay":.39, "perk":"Third strike bursts in a wide arc"}
 ]
+# Pages use stable catalog slots. Originals and their two offshoots share page two.
+const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16]]
+const LEGACY_PAIRS={"silicone":["spring","prism"],"glorp":["claw","comet"]}
 const BOUNTY = [5, 7, 9, 30]
 var coins := 0
 var owned := ["sword"]
@@ -50,6 +55,13 @@ func restore(config:ConfigFile) -> void:
     owned = ["sword"]
     equipped = 0
     if saved is Array:
+        # The two prior releases used identical keys for different items. Give old
+        # owners both, and retain the 1.4 selection. Never mutate the source ConfigFile.
+        saved=saved.duplicate()
+        for old_key in LEGACY_PAIRS:
+            if saved.has(old_key):
+                saved.append_array(LEGACY_PAIRS[old_key])
+                if selected==old_key: selected=LEGACY_PAIRS[old_key][0]
         for i in range(1,ITEMS.size()):
             var key:String = ITEMS[i].key
             if saved.has(key):
