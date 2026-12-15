@@ -39,6 +39,43 @@ def gear(k):
         return s
     if k==7:
         return line('M13 0H102','#147b99',15)+line('M13 0H102','#33e7ff',10)+line('M13 0H102','#ecffff',5)+shape('M-12 -5H15V5H-12Z','#4f697a')+line('M-8 -4V4 M-3 -4V4 M12 -5V5','#cfdee3',2)+circle(6,0,2,'#fd654e')
+    if k==9:
+        # Bright, flexible novelty club with a silicone suction base.
+        return (shape('M-9 -16Q-2 -20 5 -10Q25 -7 71 -10Q91 -16 97 -1Q98 14 77 12L6 10Q-5 20 -10 17Z','#d35c99')
+            +line('M4 6Q32 6 77 8','#913971',4)
+            +line('M72 -9Q64 -3 72 9','#7d3060',2)
+            +line('M12 -5L57 -6 M78 -6L87 -5','#ffc1db',3))
+    if k==10:
+        body=shape('M-10 -15Q0 -18 15 -8C34 -19 38 2 65 -9Q80 -16 90 0Q80 16 64 9C40 -2 35 19 14 8Q-1 19 -10 14Z','#7546ba')
+        body+=path('M4 5Q31 -8 52 0L80 -6Q58 6 38 6L20 10Z','#a990ef')
+        for j in range(5):
+            x=12+10*j
+            body+=line(f'M{x} -8q-8 8 1 16','#352661',2)
+            body+=circle(x,-4,2,'#9dffb4')
+        return body+shape('M59 -8L72 -19 69 -10 80 -13 89 -5 76 0Z M58 8L72 20 69 10 81 14 90 5 77 0Z','#b786ee')+circle(84,0,6,'#90ff9c')+circle(85,-2,2,'#f3ffe7')
+    if k==11:
+        return (handle+line('M8 0H57','#a4d9ed',7)+shape('M42 0Q43 -14 61 -15L76 -22V22L62 15Q44 14 42 0Z','#499bcc')
+            +line('M52 -7L73 -13 M52 7L73 13 M73 -19V19','#bfeffe',3)+circle(81,0,6,'#a9ffff'))
+    if k==12:
+        disc=''
+        for j in range(10):
+            disc+=group(shape('M-8 -16L3 -29 9 -14Z','#f68436',1.4),f'translate(42 0) rotate({j*36})')
+        return disc+circle(42,0,19,ink)+circle(42,0,17,gold)+circle(42,0,12,'#b04c2c')+circle(42,0,8,'#fff1ae')
+    if k==13:
+        return handle+shape('M12 -7Q48 -16 78 -3Q62 16 42 21L49 10 24 14 31 5 12 6Z','#b92d4a')+line('M17 -2Q45 -9 71 -3','#ff9896',3)+edge
+    if k==14:
+        head='M66 -27L73 -12 89 -15 82 -2 94 8 76 12 71 26 61 12 45 16 51 2 40 -8 57 -12Z'
+        return staff+shape(head,'#ae7ad8')+circle(67,0,12,'#ffe594')+circle(67,0,7,'#fffbd8')
+    if k==15:
+        chain=handle
+        for j in range(9):
+            x=15+10*j
+            chain+=line(f'M{x} -3h10v6h-10Z','#b0a9e3',2)
+        return chain+shape('M95 -3Q116 -12 116 7Q114 28 82 17L93 8 93 15Q112 16 105 3H94Z','#9672df')
+    if k==16:
+        return staff+shape('M74 -30Q109 0 74 30L65 26 68 14 60 6 64 -5 59 -12 70 -20Z','#8fadc7')+line('M93 0L64 -5 M91 -4L68 -19 M90 4L69 14 M85 13L72 23','#28384c',2)+circle(92,0,4,gold)
+    if k==17:
+        return staff+shape('M27 0L15 -22 53 -12 43 -24 77 -16 92 0 77 16 43 24 53 12 15 22Z','#e25734')+shape('M52 0L66 -17 86 -12 96 0 86 12 66 17Z','#4e4057')+line('M66 -10L74 0 68 13 M74 0L88 -4','#ffbd50',3)
     raise ValueError(k)
 
 def build():
@@ -57,8 +94,8 @@ def build():
             pic=raster(group(body,transform),128,128,2)
             atlas.paste(pic,(256*i,256*row))
     atlas.save(ART/'cast.png',optimize=True)
-    strip=Image.new('RGBA',(288,9*176))
-    for k in range(9):
+    strip=Image.new('RGBA',(288,18*176))
+    for k in range(18):
         strip.paste(raster(group(gear(k),'translate(16 34)'),144,88,2),(0,k*176))
     strip.save(ART/'gear.png',optimize=True)
 if __name__=='__main__':build()

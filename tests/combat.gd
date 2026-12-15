@@ -61,12 +61,12 @@ func _initialize() -> void:
     m.mode=M.Mode.PLAY
     m.queue_index=M.WAVES[0].size()
     m.enemies.clear()
-    ticks(m,1)
+    ticks(m,50)
     check(m.mode==M.Mode.SHOP,"open shop on wave clear")
-    check(m.bag.coins==15 and m.earned==15,"quartermaster bounty exactly once")
-    check(not m.buy(8) and m.bag.coins==15,"reject unaffordable item")
-    m.bag.coins=85
-    check(m.buy(6) and m.bag.coins==10,"mower affordable after first wave")
+    check(m.bag.coins==7 and m.earned==7,"quartermaster bounty exactly once")
+    check(not m.buy(8) and m.bag.coins==7,"reject unaffordable item")
+    m.bag.coins=7510
+    check(m.buy(6) and m.bag.coins==10,"mower costs 7500")
     check(m.buy(0) and m.buy(6) and m.bag.coins==10,"switching costs nothing")
     var config=ConfigFile.new()
     m.bag.write_to(config)
@@ -80,7 +80,11 @@ func _initialize() -> void:
     check(m.stage==1 and m.power==2 and m.shots.is_empty(),"edge upgrade and next watch")
     m.mode=M.Mode.SUPPLY
     m.take_upgrade(1)
-    check(m.stage==2 and m.max_hp==9 and m.hp==9,"field dressing")
+    check(m.stage==2 and m.shield==1,"aegis refresh")
+    m.invuln=0
+    m.damage(1,200)
+    check(m.shield==0,"aegis absorbs damage")
+    m.hp=7
     e=m.spawn(3,1)
     e.x=m.x-100
     m.release_attack(e)
@@ -90,13 +94,20 @@ func _initialize() -> void:
     m.launch(m.x,8,0,1)
     m.height=52
     m.step(1.0/60,0)
-    check(m.hp==9,"jump avoids the ground wave")
+    check(m.hp==7,"jump avoids the ground wave")
     m.height=0
     m.step(1.0/60,0)
-    check(m.hp==7,"ground wave damage")
+    check(m.hp==5,"ground wave damage")
     m.queue_index=M.WAVES[2].size();m.enemies.clear()
-    ticks(m,1)
-    check(m.mode==M.Mode.WON,"ending is reachable")
+    ticks(m,50)
+    check(m.mode==M.Mode.SHOP,"third round opens shop")
+    m.leave_shop()
+    m.take_upgrade(0)
+    check(m.stage==3 and m.revives==1,"advance past original ending")
+    m.invuln=0
+    m.shield=0
+    m.damage(999,30)
+    check(m.revives==0 and m.hp==5 and m.mode==M.Mode.PLAY,"automatic revive")
     var lost=M.new()
     lost.damage(20,100)
     check(lost.mode==M.Mode.LOST and lost.hp==0,"defeat and health clamp")
@@ -109,7 +120,8 @@ func _initialize() -> void:
     run.start_stage(0)
     for frame in 30000:
         if run.mode==M.Mode.SHOP:
-            if run.stage==0:check(run.bag.coins==85,"first stage wallet")
+            if run.stage==0:check(run.bag.coins==41,"first stage wallet")
+            if run.stage==2: break
             run.leave_shop()
         if run.mode==M.Mode.SUPPLY:run.take_upgrade(0)
         if run.mode!=M.Mode.PLAY:break
@@ -126,13 +138,13 @@ func _initialize() -> void:
             if absf(shot.x-run.x)<78:run.jump()
         run.step(1.0/60,move)
         run.events.clear()
-    check(run.mode==M.Mode.WON and run.kills==20,"complete all three watches with normal inputs")
-    check(run.earned==317 and run.bag.coins==run.earned,"all bounties including captain")
+    check(run.mode==M.Mode.SHOP and run.kills==20,"complete all three watches with normal inputs")
+    check(run.earned==155 and run.bag.coins==run.earned,"all bounties including captain")
     for i in M.Armory.ITEMS.size():
         var demo=M.new()
         demo.mode=M.Mode.SUPPLY
         demo.shop()
-        demo.bag.coins=200
+        demo.bag.coins=20000
         check(demo.buy(i),"buy catalog item %d"%i)
         demo.leave_shop()
         demo.take_upgrade(2)
@@ -148,13 +160,97 @@ func _initialize() -> void:
         var hp=dummy.hp
         demo.strike()
         check(hp==18-demo.bag.item().bonus and dummy.hp==hp,"single strike damage %d"%i)
-        check((back.hp<19)==(i==5),"rear sweep %d"%i)
-        check(demo.shots.is_empty()==(i==7),"flare parry %d"%i)
+        check((back.hp<19)==(i in [5,12]),"rear sweep %d"%i)
+        check(demo.shots.is_empty()==(i in [7,16]),"flare parry %d"%i)
         demo.slash_cd=0
         demo.combo_step=2
         demo.attack()
         demo.strike()
         check((distant.hp<19)==(i==8),"storm finisher %d"%i)
-        check((back.hp<19)==(i in [4,5]),"rear finisher %d"%i)
+        check((back.hp<19)==(i in [4,5,12]),"rear finisher %d"%i)
+    # Check crowd control and perks that depend on the target surviving a hit.
+    for slot in [9,11,13,14,15,16]:
+        var gear_test=M.new()
+        gear_test.start_stage(0)
+        gear_test.bag.coins=20000
+        gear_test.bag.purchase(slot)
+        gear_test.hp=4
+        var scout=gear_test.spawn(1,-1)
+        scout.x=gear_test.x+79
+        gear_test.launch(gear_test.x+50,10,-1,1)
+        gear_test.combo_step=2 if slot in [13,14] else 0
+        gear_test.chain_time=1
+        gear_test.attack()
+        gear_test.strike()
+        match slot:
+            9: check(scout.stun>.6,"extended stun")
+            11: check(scout.chill==2.0,"bell slow")
+            13: check(gear_test.hp==5,"fang finisher heals")
+            14: check(scout.hp==-5,"starfall doubles final damage")
+            15: check(scout.x==gear_test.x+32,"hook pulls without crossing the player")
+            16: check(gear_test.shots.is_empty(),"parasol clears waves")
+    var perks=M.new()
+    perks.dash_delay=.43
+    perks.speed_factor=1.6
+    perks.interval_factor=.6
+    perks.shield_capacity=4
+    perks.revives=2
+    perks.lifesteal=true
+    perks.icy=true
+    for n in M.DRAFTS.size():
+        perks.start_stage(n)
+        var cards=perks.upgrade_choices()
+        cards.sort()
+        check(cards==[0,1,9],"capped abilities are replaced with repeatable buffs")
+    perks.hp=2
+    for k in 5: perks.deal_hit(perks.spawn(0,-1),99)
+    check(perks.hp==3,"blood pact on every fifth knockout")
+    var old_prices=[0,30,45,55,65,80,75,110,135]
+    for index in old_prices.size():
+        check(M.Armory.ITEMS[index].price==100*old_prices[index],"100x price %d"%index)
+    var legacy=ConfigFile.new()
+    legacy.set_value("shop","coins",85)
+    legacy.set_value("shop","owned",["sword","mower"])
+    legacy.set_value("shop","equipped","mower")
+    restored.restore(legacy)
+    check(restored.coins==85 and restored.equipped==6 and restored.purchase(6) and restored.coins==85,"legacy unlocks remain free")
+    var infinite=M.new()
+    for number in range(160):
+        infinite.start_stage(number)
+        check(infinite.arena==number%9 and not infinite.wave.is_empty(),"arena rotation")
+        check((infinite.wave.back()==3)==(number%3==2),"captain schedule")
+        infinite.queue_index=infinite.wave.size()
+        ticks(infinite,50)
+        var options=infinite.upgrade_choices()
+        check(options.size()==3 and options[0]!=options[1] and options[1]!=options[2] and options[2]!=options[0],"unique buffs")
+        infinite.leave_shop()
+        infinite.take_upgrade(number%3)
+        check(infinite.stage==number+1 and infinite.mode==M.Mode.PLAY,"endless transition")
+    infinite.start_stage(999999)
+    check(infinite.wave.size()<=23 and infinite.arena==999999%9,"millionth round bounded")
+    var alien=M.new()
+    alien.bag.coins=9000
+    alien.bag.purchase(10)
+    alien.start_stage(0)
+    alien.spawn_in=100
+    var target=alien.spawn(3,-1)
+    target.x=alien.x+193
+    alien.combo_step=2
+    alien.chain_time=1
+    alien.attack()
+    alien.strike()
+    check(target.hp==19 and alien.eggs.is_empty(),"retracted reach")
+    ticks(alien,11)
+    check(target.hp==16 and alien.eggs.size()==1,"one egg and one hit at extension")
+    ticks(alien,41)
+    check(target.hp==13 and alien.eggs.is_empty(),"egg bursts on the ground")
+    var dash_run=M.new()
+    dash_run.bag.coins=14500
+    dash_run.bag.purchase(17)
+    var ram_target=dash_run.spawn(3,-1)
+    ram_target.x=dash_run.x+60
+    dash_run.evade()
+    ticks(dash_run,11)
+    check(ram_target.hp==15,"ram dash deals damage once")
     print("Combat checks: %d passed, %d failed. Campaign score %d, vitality %d."%[passed,failed,run.score,run.hp])
     quit(1 if failed else 0)

@@ -48,20 +48,32 @@ func run_checks() -> void:
     check(game.m.mode==Model.Mode.PLAY,"resume")
     game.m.mode=Model.Mode.SUPPLY
     game.m.shop()
-    game.inventory.coins=85
+    game.inventory.coins=16510
     game.inventory.owned=["sword"]
     game.inventory.equipped=0
-    game.m.round_coins=85
+    game.m.round_coins=41
     game.focus_shop()
     tap(4,Vector2(101,410),true)
-    check(game.selection==6 and game.inventory.coins==85,"tap previews without purchase")
+    check(game.selection==6 and game.inventory.coins==16510,"tap previews without purchase")
     game.queue_redraw()
     await process_frame
     await snap("armory")
     tap(4,Vector2(760,380),true)
-    check(game.inventory.coins==10 and game.inventory.equipped==6,"buy and equip mower")
+    check(game.inventory.coins==9010 and game.inventory.equipped==6,"buy and equip mower")
     tap(4,Vector2(760,380),true)
-    check(game.inventory.coins==10,"duplicate tap is free")
+    check(game.inventory.coins==9010,"duplicate tap is free")
+    tap(4,Vector2(541,44),true)
+    tap(4,Vector2(307,155),true)
+    check(game.selection==10 and game.page==1,"preview G'lorp")
+    game.queue_redraw()
+    await process_frame
+    await snap("second-page")
+    tap(4,Vector2(760,380),true)
+    check(game.inventory.equipped==10 and game.inventory.coins==10,"second-page transaction")
+    game.shop_key(KEY_Q)
+    game.shop_key(KEY_E)
+    game.shop_key(KEY_2)
+    check(game.selection==10 and game.page==1,"keyboard paging")
     tap(4,Vector2(747,470),true)
     check(game.m.mode==Model.Mode.SUPPLY,"continue to chest")
     tap(4,Vector2(220,285),true)
@@ -74,12 +86,45 @@ func run_checks() -> void:
     game.queue_redraw()
     await process_frame
     await snap("patrol")
+    game.m.start_stage(3)
+    game.m.stage_time=5
+    game.m.invuln=0
+    game.m.spawn_in=100
+    game.m.combo_step=2
+    game.m.chain_time=1
+    var victim=game.m.spawn(0,-1)
+    victim.x=game.m.x+150
+    game.m.attack()
+    for frame in 13: await physics_frame
+    await snap("stretch")
+    for frame in 8: await physics_frame
+    check(not game.knockout.pieces.is_empty() and not game.knockout.drops.is_empty(),"knockout animation")
+    await snap("knockout")
+    check(game.inventory.coins==15,"bounty after purchases")
+    game.pickups.clear()
+    game.dust.clear()
+    for arena in range(3,9):
+        game.m.start_stage(arena)
+        game.m.stage_time=6
+        game.m.invuln=0
+        game.m.spawn_in=100
+        game.knockout.clear()
+        game.m.spawn(1,1).x=171
+        game.m.spawn(2,-1).x=753
+        game.queue_redraw()
+        await process_frame
+        await snap("map%d"%arena)
+    game.m.start_stage(2)
+    game.m.mode=Model.Mode.SUPPLY
+    game.queue_redraw()
+    await process_frame
+    await snap("buffs")
     game.m.mode=Model.Mode.LOST
     tap(4,Vector2(615,394),true)
     check(game.m.stage==0 and game.m.hp==7,"retry")
-    check(game.m.bag.coins==10 and game.m.bag.equipped==6,"retry keeps purchases")
+    check(game.m.bag.coins==15 and game.m.bag.equipped==10,"retry keeps purchases")
     var loaded=ConfigFile.new()
-    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==10 and loaded.get_value("shop","equipped")=="mower","persist the transaction")
+    check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==15 and loaded.get_value("shop","equipped")=="glorp","persist the transaction")
     DirAccess.remove_absolute(game.save_path)
     print("Presentation: ",game.driver_line," | ",game.adapter_line," | ",failed," failures")
     game.queue_free()

@@ -221,7 +221,7 @@ def knight(t,talk=0,question=0,extend=0,turn=0,combat=False,stride=0):
     return ''.join(s)
 
 def scout(kind, phase, step=0, action=0):
-    """Patrol looking left. Pivot at boot level, x=100 and y=231."""
+    """Adult expedition crew in trail uniforms, looking left. Pivot at boot level, x=100 and y=231."""
     scarf=['#d54e36','#3f9ec5','#ffc151','#a078dd'][kind]
     coat=['#d9af6e','#81955c','#c99852','#537663'][kind]
     skin=['#d99965','#98583e','#f0b980','#bf7e51'][kind]
@@ -271,7 +271,18 @@ def scout(kind, phase, step=0, action=0):
     else:
         head+=P('M60 39Q65 13 96 15Q123 16 126 41Z',scarf)+P('M40 44Q57 33 95 37L101 44Z','#976346')
         head+=line('M90 17Q75 24 76 35','#916139',1.7)
-    body+=group(head,f'rotate({math.sin(phase)*4-action*9} 95 75)')
+    # Broad shoulders, weathered faces and four different beard shapes for the adult patrol.
+    hair=['#77422c','#412627','#8e5634','#79716a'][kind]
+    jaw=['M64 62L72 65 82 64 94 68 102 58 107 62 102 79 87 87 73 83 65 74Z',
+         'M64 61L79 66 91 62 102 64 103 56 111 59 107 79 93 93 77 89 67 78Z',
+         'M66 63L76 65 87 64 99 68 105 58 107 69 101 78 86 84 70 78Z',
+         'M65 65L78 62 96 66 103 58 109 63 104 78 98 91 89 87 85 94 72 84Z'][kind]
+    head+=P(jaw,hair,1.6)
+    head+=P('M82 61Q76 58 72 62L61 67Q70 71 81 66Q93 72 100 65L93 64Q89 59 82 61Z',hair,1.2)
+    head+=line('M77 69L88 69 M71 49L79 51 M88 51L97 47',ink,2)
+    head+=line('M71 72L75 78 M96 72L92 79 M84 74L83 80','#c08c64' if kind!=3 else '#ded2bd',1.35)
+    head+=line('M92 56L96 58 M94 55L99 54 M72 57L70 59','#815334',1.1)
+    body+=group(head,f'rotate({math.sin(phase)*4-action*9} 95 75) translate(9 7) scale(.90)')
     arm=P('M67 87L77 105 54 132 34 123 36 111 51 113Z',skin)
     arm+=P('M85 88L67 76Q56 77 51 97L67 108Z',coat)+line('M54 94L69 104',scarf,4)
     if kind in (0,3):
