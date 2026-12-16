@@ -14,5 +14,6 @@ godot --headless --path "$root/game" --script "$root/tests/combat.gd"
 godot --headless --path "$root/game" --script "$root/tests/havoc.gd"
 godot --headless --path "$root/game" --script "$root/tests/endless.gd"
 godot --headless --path "$root/game" --script "$root/tests/balance.gd"
+godot --headless --path "$root/game" --script "$root/tests/story.gd"
 godot --headless --path "$root/game" --export-pack "Android game pack" "$root/android/app/src/main/assets/watch.pck"
 (cd "$root/android" && ./gradlew ":app:$task")

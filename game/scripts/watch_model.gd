@@ -2,6 +2,7 @@ extends RefCounted
 ## Fixed-step combat. Heights measure distance above the walkable ground.
 enum Mode { PLAY, PAUSE, SUPPLY, LOST, SHOP, GUIDE, ROUTES }
 const Armory = preload("res://scripts/armory.gd")
+const Arts=preload("res://scripts/boss_arts.gd")
 const Captains=preload("res://scripts/captains.gd")
 const Trip=preload("res://scripts/expedition.gd")
 const Endless=Trip.Endless
@@ -17,6 +18,7 @@ var swing_age:=1.0
 func stage_title(number:int) -> String:
     if trip.route==0:
         return Endless.title(Endless.position(number,trip.offset),NAMES)
+    if trip.route==Trip.Story.ROUTE: return Trip.Story.title(number,NAMES)
     if trip.route==6: return NAMES[number%NAMES.size()]
     return trip.title(number)
 
@@ -27,16 +29,16 @@ func grounded() -> bool:
     return height<=footing+.1 and vy<=0
 
 func to_chapter(route:int,number:int,first_map:int=0) -> bool:
-    if route<0 or route>=Trip.ROUTES.size() or number<0 or number>=30: return false
+    if route<0 or route>=Trip.ROUTES.size() or number<0 or number>=Trip.length(route): return false
     if route==5 and bag.endless_record<Trip.KEEP_AT: return false
     if number>int(bag.records.get(str(route),0)) or (route==0 and number>0): return false
     trip.route=route
     trip.offset=posmod(first_map,Endless.ORDER.size()) if route==0 else first_map
     if route==5 or number>0:
-        max_hp=9+number/4
+        max_hp=mini(21,9+number/4)
         hp=max_hp
-        power=1+number/5
-        shield_capacity=number/10
+        power=mini(8,1+number/5)
+        shield_capacity=mini(3,number/10)
     start_stage(number)
     return true
 
@@ -60,7 +62,7 @@ static func chest_at(round_number:int) -> bool:
     return round_number%5==0
 
 func campaign_complete() -> bool:
-    return trip.route>0 and stage==29
+    return trip.route>0 and stage+1>=Trip.length(trip.route)
 
 func skip_chest() -> bool:
     return shop_return==Mode.SUPPLY and not campaign_complete() and not chest_at(stage+1)
@@ -258,7 +260,9 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
     # ceiling for very long runs and for the weakest starting equipment.
     var veteran:=mini(100,stage/2+maxi(stage-15,0)/4)
     var toughness:int=HEALTH[kind]+veteran
-    if kind==3: toughness+=3*veteran
+    if kind==3:
+        toughness+=16+5*veteran+mini(65,stage*2)
+        if profile==Endless.VESPER: toughness+=64
     elif kind==1: toughness+=veteran/4
     if profile>=Endless.FIRST_OFFICER and kind!=3: toughness+=2+veteran/6
     var foe = {"id":next_id, "beat":0, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
@@ -271,6 +275,9 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
     foe.ward=0
     foe.decoy=0.0
     foe.minion=false
+    if kind==3:
+        foe.art_in=0
+        foe.art_age=-1.0
     if foe.gear>=0:
         foe.hp+=1+mini(3,stage/12)
         foe.max_hp=foe.hp
@@ -305,7 +312,7 @@ func enter_post() -> void:
 
 # Each captain has a fixed arena across campaigns and rotated watch starts.
 # All six wing finales are flat. The map cursor stays on the original patrol.
-const COURTS={17:19,8:34,20:24,18:29,9:39,21:34,19:24,22:19,23:39,24:44,Endless.SCRIBE:29}
+const COURTS={17:19,8:34,20:24,18:29,9:39,21:34,19:24,22:19,23:39,24:44,Endless.SCRIBE:29,Endless.VESPER:44}
 var in_court:=false
 
 static func court_for(id:int) -> int:
@@ -314,12 +321,12 @@ static func court_for(id:int) -> int:
     return 19+5*(id-Endless.FIRST_WING_BOSS)
 
 func location_name() -> String:
-    return Trip.D.LEVELS[trip.map_index].name if in_court else stage_title(stage)
+    return Trip.D.LEVELS[trip.map_index].name if in_court and trip.map_index>=0 else stage_title(stage)
 
 func begin_intro() -> void:
     clear_exchange()
     in_court=boss_profile!=Trip.CHERUB
-    if in_court:
+    if in_court and trip.route!=Trip.Story.ROUTE:
         trip.map_index=court_for(boss_profile)
     intro_left=Captains.INTRO_TIME
     emit_cue("faceoff",x)
@@ -499,6 +506,9 @@ func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
     round_coins+=reward
     earned+=reward
     var direction:int=1 if foe.x>x else (-1 if foe.x<x else facing)
+    # Let the last reaction land before the command post or face-off clears the scene.
+    if queue_index<wave.size() and (wave[queue_index]==3 or (boss_profile in Captains.LEADERS and queue_index==wave.size()-3)):
+        spawn_in=maxf(spawn_in,.81)
     events.append(["down",foe.x,foe.h+58,reward,foe.profile,foe.face,direction,motion,foe.h,bag.equipped,combo])
 
 func advance_specials(dt:float) -> void:
@@ -554,6 +564,7 @@ func launch(px:float, h:float, speed:float, kind:int, delay:float=0.0) -> void:
     shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0,"delay":delay})
 
 func release_attack(e:Dictionary) -> void:
+    if e.kind==3: e.art_in=maxi(0,e.art_in-1)
     if e.gear_turn:
         Gear.release(self,e)
         return
@@ -588,13 +599,20 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     e.flash=maxf(0,e.flash-dt)
     if e.chill>0:
         e.chill=maxf(0,e.chill-dt)
-        dt*=.48
+        dt*=.82 if e.kind==3 else .48
     e.phase+=dt*(6.9 if e.kind==1 else 4.8)
     if e.stun>0:
         e.h=move_toward(e.h,0,dt*160.0)
         e.stun-=dt
         return
+    if e.kind==3 and e.state=="special":
+        Arts.step(self,e,dt)
+        return
+    if e.kind==3 and e.state=="chase" and in_court and e.art_in==0:
+        Arts.begin(self,e)
+        return
     if e.state!="chase":
+        if e.kind==3 and e.state=="recover": dt*=1.28+.13*Trip.phase(e)
         e.timer-=dt
         if VAULT.has(e.profile) and e.state=="tell":
             e.h=VAULT[e.profile]*sin(PI*clampf(1.0-e.timer/windup(0),0,1))
@@ -608,11 +626,13 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     e.face=1 if gap>=0 else -1
     var target:float=[42.0,57.0,212.0,155.0][e.kind]
     if e.gear_turn: target=194.0
+    elif Trip.ranged(e.profile): target=270+(e.profile-Endless.FIRST_RANGER)%5*19
     elif e.profile>=Trip.FIRST: target=[70,55,216,142][e.kind]
     elif e.kind==3 and Captains.signal_for(e)=="DUCK": target=238.0
     if VAULT.has(e.profile): target=46.0+RUSH[e.profile]
     elif e.profile==12: target=90.0
     elif e.profile==13: target=256.0
+    if e.kind==3: dt*=1.16+.13*Trip.phase(e)
     if absf(gap)>target or e.x<8 or e.x>952:
         e.x+=e.face*SPEED[e.kind]*(GAIT[e.profile] if e.profile<Trip.FIRST else .91+.07*(e.profile%7))*dt*(1.0+tempo)
     else:
@@ -621,7 +641,7 @@ func advance_foe(e:Dictionary, dt:float) -> void:
         if e.kind==3: emit_cue("warning",e.x,54)
 
 func take_upgrade(choice:int) -> void:
-    if mode!=Mode.SUPPLY or choice<0 or choice>2: return
+    if mode!=Mode.SUPPLY or campaign_complete() or choice<0 or choice>2: return
     hp=mini(max_hp,hp+2)
     var card:int=upgrade_choices()[choice]
     match card:
@@ -721,23 +741,7 @@ func step(dt:float, move:float) -> void:
         if e.hp>0: advance_foe(e,dt)
         if mode==Mode.LOST: return
     enemies=enemies.filter(func(e):return e.hp>0)
-    for shot in shots:
-        if shot.delay>0:
-            shot.delay-=dt
-            continue
-        shot.x+=shot.v*dt
-        shot.age+=dt
-        if shot.get("arc",false): shot.h=42+46*sin(shot.age*4+.68)
-        if shot.get("bounce",0)>0 and (shot.x<10 or shot.x>950):
-            shot.v*=-1
-            shot.x=clampf(shot.x,10,950)
-            shot.bounce-=1
-        var touches_height:bool=height<32.0 if shot.kind==1 else (height<=shot.h+5 and height+(48 if ducking else 78)>=shot.h)
-        if absf(shot.x-x)<24 and touches_height and invuln<=0:
-            damage(2 if shot.kind==1 else 1,shot.x)
-            shot.age=8.0
-    shots=shots.filter(func(s):return s.age<6.0 and s.x> -35 and s.x<995)
-    if mode!=Mode.PLAY: return
+    # A cleared room disarms its projectiles before collision resolution.
     if queue_index==wave.size() and enemies.is_empty() and trip.clock<0:
         trip.zones.clear()
         bolts.clear()
@@ -748,3 +752,22 @@ func step(dt:float, move:float) -> void:
         slash=0
         dash=0
         eggs.clear()
+        return
+    for shot in shots:
+        if shot.delay>0:
+            shot.delay-=dt
+            continue
+        shot.x+=shot.v*dt
+        shot.age+=dt
+        if shot.get("style","")=="pebble": shot.h=7+absf(sin(shot.age*12))*17
+        elif shot.get("style","")=="bow": shot.h=62+16*sin(minf(PI,shot.age*3.6))
+        if shot.get("arc",false): shot.h=42+46*sin(shot.age*4+.68)
+        if shot.get("bounce",0)>0 and (shot.x<10 or shot.x>950):
+            shot.v*=-1
+            shot.x=clampf(shot.x,10,950)
+            shot.bounce-=1
+        var touches_height:bool=height<32.0 if shot.kind==1 else (height<=shot.h+5 and height+(48 if ducking else 78)>=shot.h)
+        if absf(shot.x-x)<24 and touches_height and invuln<=0:
+            damage(2 if shot.kind==1 else 1,shot.x)
+            shot.age=8.0
+    shots=shots.filter(func(s):return s.age<6.0 and s.x> -35 and s.x<995)

@@ -68,8 +68,8 @@ public final class CampActivity extends Activity {
         closeFilm();
         stage.removeAllViews();
         background(R.drawable.poster, "Boy Scout Slayer");
-        button("Begin watch   ›", 65, 382, 249, 55, true, v -> startWatch(false));
-        button("Campaigns   ›", 330, 382, 192, 55, false, v -> startWatch(true));
+        button("Main campaign   ›", 65, 382, 249, 55, true, v -> startWatch(true));
+        button("Begin watch   ›", 330, 382, 192, 55, false, v -> startWatch(false));
         button(gles ? "Graphics  ·  GLES / ANGLE" : "Graphics  ·  Vulkan",
                 65, 452, 265, 50, false, v -> showGraphics());
         button("Replay opening", 344, 452, 177, 50, false, v -> showOpening());

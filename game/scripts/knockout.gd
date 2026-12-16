@@ -5,8 +5,9 @@ const STRIP_TOP:=320.0
 const PARTS=preload("res://art/parts.png")
 const LAYERS=preload("res://art/havoc/layers.png")
 const Trip=preload("res://scripts/expedition.gd")
-const OIL=[Color("#215069"),Color("#42bbac"),Color("#142837"),Color("#acffd3")]
-const SAP=[Color("#885035"),Color("#e89a42"),Color("#522d32"),Color("#ffdf92")]
+const DETAILS=preload("res://art/havoc/aftermath.png")
+const AMBER=[Color("#ce8117"),Color("#f1bc2c"),Color("#bd7420"),Color("#fff27b")]
+const COMIC_LIMIT=18
 var palette:Array=[]
 var intensity:=2
 var ribbons:Array=[]
@@ -92,9 +93,7 @@ func clear() -> void:
 func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         elevation:float,rng:RandomNumberGenerator,variant:int=0) -> void:
     if intensity==0 or not Trip.valid(profile): return
-    var mat:=Trip.material(profile)
-    if mat not in ["scout","metal","wood"]: return
-    palette=OIL if mat=="metal" else (SAP if mat=="wood" else REDS)
+    palette=REDS
     x=clampf(x,22,938)
     var impulse:=Vector2(155,-180)
     var spread:=4.4
@@ -135,6 +134,7 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         var part:Dictionary=pieces.back()
         part.tones=palette
         part.style=variant
+        part.heavy=motion in ["burst","slam"] or variant in [2,4]
         if profile>=25:
             var index:=profile-25
             part.source=Rect2((index%4*8+i)*64,(index/4)*64,64,64)
@@ -162,7 +162,7 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
     pool(x,GROUND+7,29*size,0,direction*22.0)
 
 func impact(pos:Vector2,profile:int,facing:int,variant:int,rng:RandomNumberGenerator) -> void:
-    if intensity<2 or not Trip.valid(profile) or Trip.material(profile)!="scout": return
+    if intensity<2 or not Trip.valid(profile): return
     palette=REDS
     if drops.size()>96: return
     for i in 6+3*variant:
@@ -175,7 +175,7 @@ func droplet(pos:Vector2,vel:Vector2,radius:float,index:int,stain:bool) -> void:
 
 func pool(x:float,y:float,radius:float,tone:int,drag:=0.0) -> void:
     var center:=Vector2(clampf(x,3,957),y)
-    if splashes.size()>=MAX_MARKS and palette!=MUD: return
+    if splashes.size()>=MAX_MARKS and (palette==REDS or splashes.size()>=MAX_MARKS+COMIC_LIMIT): return
     splashes.append({"p":center,"r":radius,"color":palette[tone],"tones":palette,"drag":drag,"born":elapsed})
 
 func landing(part:Dictionary) -> void:
@@ -183,12 +183,16 @@ func landing(part:Dictionary) -> void:
     var drift:float=clampf(part.v.x*.15,-38,38)
     var pos:=Vector2(part.p.x,GROUND-3)
     pool(pos.x,GROUND+6+part.slot%5,16 if heavy else 8,2,drift)
-    # Two little cartoon drops on first landing. Reserve their own slots so
-    # the joke still lands when several scouts fall in the same frame.
-    if part.slot==2 and intensity==2 and palette==REDS:
-        for side in [-1,1]:
-            drops.append({"p":pos-Vector2(0,7),"v":Vector2(side*67+drift,-135+side*23),
-                "radius":4.5,"color":MUD[1],"tones":MUD,"stain":true})
+    # First contact only. A separate, bounded allowance keeps group hits cheap.
+    if part.slot==2 and intensity==2:
+        for tone in [MUD,AMBER]:
+            if tone==MUD and part.style not in [0,3,5]: continue
+            if tone==AMBER and part.style not in [1,4,5]: continue
+            for side in [-1,1]:
+                if drops.size()>=MAX_DROPS+COMIC_LIMIT: break
+                var vel:=Vector2(side*67+drift,-135+side*23) if tone==MUD else Vector2(side*35-drift*3,-187+side*24)
+                drops.append({"p":pos-Vector2(0,7),"v":vel,"radius":4.5 if tone==MUD else 2.6,
+                    "color":tone[1],"tones":tone,"stain":true})
     if drops.size()>=MAX_DROPS: return
     for j in ((5 if heavy else 2) if moving<20 else 1):
         var dx:=(-1.0 if j%2 else 1.0)*(52.0+13*j)
@@ -274,12 +278,24 @@ static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) ->
         canvas.draw_set_transform(part.p,part.angle,part.size)
         if part.has("offset"):
             canvas.draw_texture_rect_region(LAYERS,Rect2(-part.offset*1.65,Vector2.ONE*105.6),part.source)
-            continue
-        canvas.draw_texture_rect_region(PARTS,Rect2(-40,-40,80,80),part.source)
+        else:
+            canvas.draw_texture_rect_region(PARTS,Rect2(-40,-40,80,80),part.source)
         var joint:Vector2=JOINTS[part.slot]
         if joint!=Vector2.ZERO:
             canvas.draw_circle(joint,4.4,REDS[2])
             canvas.draw_circle(joint+Vector2(.5,-1),2.6,REDS[1])
+        if part.slot==2:
+            if part.heavy:
+                canvas.draw_texture_rect_region(DETAILS,Rect2(-12,-15,24,24),Rect2(256,0,32,32))
+            # Recoil on the way down and curl back in as the torso settles.
+            var active:bool=not part.rest and is_finite(clock)
+            var frame:int=(int(clock*16)+part.style)%6 if active else part.style
+            var extent:=clampf(26.0+absf(part.v.y)*.025-3*part.bounces,16,38)
+            canvas.draw_texture_rect_region(DETAILS,Rect2(-14,2,28,extent),Rect2(frame*32,0,32,32))
+        elif part.slot in [0,3,4,5,6] and (part.heavy or part.slot==5+part.style%2):
+            var side:=1 if part.slot==0 else -1
+            var tip:int=6+part.slot%2
+            canvas.draw_texture_rect_region(DETAILS,Rect2(joint.x-8,joint.y-4*side,16,17*side),Rect2(tip*32,0,32,32))
     canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func paint(canvas:Node2D,arena:int) -> void:

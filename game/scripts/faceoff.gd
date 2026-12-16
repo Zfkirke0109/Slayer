@@ -111,7 +111,9 @@ static func paint(host) -> void:
     var reply:=time>1.95
     center(host,480,437,922,"SLAYER" if reply else card[Boss.NAME].to_upper(),15,GOLD if reply else hue)
     center(host,480,474,920,card[Boss.REPLY] if reply else card[Boss.TAUNT],27,BONE)
-    host.words(24,520,"%s     ·     %s"%[m.location_name().to_upper(),card[Boss.MOVE].to_upper()],15,hue,true)
+    var place:String=m.location_name().to_upper()
+    if time>=1.25 and time<2.55: place+="     ·     "+card[Boss.MOVE].to_upper()
+    host.words(24,520,place,15,hue,true)
     host.words(606,520,"TAP TO SKIP   ›",15,BONE,true,329,HORIZONTAL_ALIGNMENT_RIGHT)
     host.draw_rect(Rect2(0,536,960*time/Boss.INTRO_TIME,4),hue)
     if closing>0: host.draw_rect(Rect2(0,0,960,540),Color(INK,closing))

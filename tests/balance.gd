@@ -101,12 +101,12 @@ func catalog() -> void:
     var roster:Array=[]
     var arsenal:Array=[]
     for tab in book.TABS.size():
-        if tab<5: roster.append_array(book.groups[tab])
+        if tab not in [5,6]: roster.append_array(book.groups[tab])
         else: arsenal.append_array(book.groups[tab])
     roster.sort()
     arsenal.sort()
-    expect(roster==range(-1,155),"the player and every profile exactly once")
-    expect(arsenal==range(39),"armory and enemy gear exactly once")
+    expect(roster==range(-1,171),"the player and every profile exactly once")
+    expect(arsenal==range(44),"armory and enemy gear exactly once")
     for slot in [9,19,29]:
         var m=M.new()
         m.trip.route=6
@@ -126,7 +126,8 @@ func reactions() -> void:
         fx.tick(DT)
         peak=maxi(peak,fx.drops.size())
     var brown:Array=fx.splashes.filter(func(d):return d.tones==Fx.MUD)
-    expect(brown.size()==12,"two comic drops per landing, six variations")
+    var gold:Array=fx.splashes.filter(func(d):return d.tones==Fx.AMBER)
+    expect(brown.size()==6 and gold.size()==6,"different reactions across the six landings")
     expect(peak<=Fx.MAX_DROPS+12 and fx.splashes.size()<=Fx.MAX_MARKS+12,"bounded group effect")
     expect(fx.drops.is_empty() and fx.moving==0,"settled")
     for intensity in [0,1,2]:
@@ -135,7 +136,7 @@ func reactions() -> void:
         for id in [15,66,67,37,52]: fx.burst(480,id,1,1.0,1,"burst",0,rng)
         if intensity<2: fx.burst(480,149,1,1.0,1,"burst",0,rng)
         for i in 180: fx.tick(DT)
-        expect(fx.splashes.all(func(d): return d.tones!=Fx.MUD),"no gag outside full scout effects")
+        expect(fx.splashes.filter(func(d): return d.tones==Fx.MUD).size()==(8 if intensity==2 else 0),"comic landing for Full only")
 
 func _initialize() -> void:
     rewards()

@@ -6,7 +6,7 @@ const T=M.Trip
 const G=M.Gear
 const C=M.Captains
 const E=M.Endless
-const TABS=["Patrol","Bosses","Blackthorn","Holidays","Keep","Armory","Enemy gear"]
+const TABS=["Patrol","Bosses","Blackthorn","Holidays","Keep","Armory","Enemy gear","Ranged"]
 const PAGE=6
 const PREV=Rect2(24,469,179,53)
 const NEXT=Rect2(757,469,179,53)
@@ -17,7 +17,10 @@ const GOLD=Color("#ffbc67")
 const SEA=Color("#90dfce")
 const VIOLET=Color("#ccafff")
 const TROPHY_EFFECTS=["Sends a second wave","Marks a rift underfoot","Speeds up the patrol",
-    "Three high notes","Marks two delayed rifts","Three high streaks"]
+    "Three high notes","Marks two delayed rifts","Three high streaks",
+    "Skipping acorns","A high arc","Paired low streaks","A quick flash","A fan of sparks"]
+const ROLES=["Slinger","Bowman","Crossbowman","Rifleman","Thunder guard"]
+const LAYERS=preload("res://art/havoc/layers.png")
 var section:=0
 var leaf:=0
 var return_mode:=M.Mode.PAUSE
@@ -25,7 +28,7 @@ var groups:Array=[]
 var positions:Dictionary={}
 
 func _init() -> void:
-    groups=[[-1]+M.PATROL_IDS,[],[],[],[],range(M.Armory.ITEMS.size()),range(33,33+G.TROPHIES.size())]
+    groups=[[-1]+M.PATROL_IDS,[],[],[],[],range(M.Armory.ITEMS.size()),range(33,33+G.TROPHIES.size()),[]]
     for i in E.ORDER.size():
         var id:=E.boss(i)
         if id<0: continue
@@ -33,6 +36,9 @@ func _init() -> void:
         positions[id]=i
     for id in range(T.FIRST,T.FIRST+T.D.ACTORS.size()):
         if T.entry(id).kind==3: continue
+        if T.ranged(id):
+            groups[7].append(id)
+            continue
         groups[2 if id>=T.SCOUTS else (3 if id<T.KEEP else 4)].append(id)
     # Officers first, then the original four Blackthorn families.
     groups[2]=groups[2].filter(func(id): return id>=E.FIRST_OFFICER)+groups[2].filter(func(id): return id<E.FIRST_OFFICER)
@@ -60,7 +66,7 @@ func turn(h,dir:int) -> void:
     h.cue("dash")
 
 func tab_rect(i:int) -> Rect2:
-    return Rect2(24+131*i,73,126,47)
+    return Rect2(24+115*i,73,109,47)
 
 func tap(h,p:Vector2) -> void:
     if h.BACK.has_point(p): h.overlay_action(0)
@@ -94,9 +100,15 @@ func card(h,id:int,x:int,y:int) -> void:
     var detail:String
     var feature:String
     var note:String
-    if section>=5:
+    if section in [5,6]:
         title=G.label(id)
-        h.paint_gear(id,Vector2(x+17,y+59),0 if id==6 else -.37,.72)
+        if id>=39:
+            var index:=160+id-39-T.FIRST
+            var tile:=Vector2((index%4*8+7)*64,(index/4)*64)
+            h.draw_texture_rect_region(LAYERS,Rect2(x+9,y+5,92,92),Rect2(tile+Vector2(22,7),Vector2(42,42)))
+            detail="Enemy only   /   All three ranks"
+        else:
+            h.paint_gear(id,Vector2(x+17,y+59),0 if id==6 else -.37,.72)
         if section==5:
             var a:Dictionary=M.Armory.ITEMS[id]
             detail="Damage %d    Reach %d    %.2f s"%[h.m.power+a.bonus,a.reach,a.delay*h.m.interval_factor]
@@ -108,7 +120,7 @@ func card(h,id:int,x:int,y:int) -> void:
             for tier in G.TIERS.size():
                 if id in G.TIERS[tier]: detail="Enemy only   /   From round %d"%G.START[tier]
             feature=TROPHY_EFFECTS[id-33]
-            note="Counter   /   "+G.cue(id)
+            note="Patrol specialty" if id>=39 else "Rotating equipment"
     elif id==-1:
         h.actor(0,frame,base.x,M.GROUND-base.y,1,.78)
         title="The Slayer"
@@ -123,6 +135,9 @@ func card(h,id:int,x:int,y:int) -> void:
             detail="Timed challenge" if id==T.CHERUB else a.role.capitalize()
             feature="Golden hourglass staff" if id==T.CHERUB else a.weapon.capitalize()
             note=a.attack
+            if T.ranged(id):
+                detail=a.role+"   /   "+ROLES[(id-E.FIRST_RANGER)%5]
+                note+="   /   "+["Cub patrol","Trail patrol","Eagle volley"][(id-E.FIRST_RANGER)/5]
         elif C.CARDS.has(id):
             var c:Array=C.CARDS[id]
             title=c[C.NAME]
@@ -135,9 +150,17 @@ func card(h,id:int,x:int,y:int) -> void:
             note="Adult leader" if id in C.LEADERS else ("Cub Scout" if id<3 else "Patrol member")
         if section==1:
             var offset:int=h.m.trip.offset if h.m.trip.route==0 else 0
+            if return_mode==M.Mode.ROUTES and h.winter.route==0: offset=h.winter.pick
             var first:=posmod(positions[id]-offset,E.ORDER.size())+1
-            if id>=T.FIRST: feature=note+"   ·   "+feature
+            if id==T.CHERUB: feature=note+"   ·   "+feature
             note="Watch %02d   /   "%first+("Collect six seals" if id==T.CHERUB else T.D.LEVELS[M.court_for(id)].name)
+            if id!=T.CHERUB: feature="Special   /   "+M.Arts.ARTS[id][M.Arts.TITLE]
+            var route:int=h.winter.route if return_mode==M.Mode.ROUTES else h.m.trip.route
+            if route==T.Story.ROUTE:
+                for stage in T.Story.COUNT:
+                    if T.Story.boss(stage)==id:
+                        note="Stage %02d   /   "%(stage+1)+T.Story.title(stage,M.NAMES)
+                        break
         elif section==4:
             note+="   /   Keep %02d"%((id-T.KEEP)/2+1)
     fit(h,x+117,y+26,title,20,h.PAPER,true)
@@ -153,7 +176,7 @@ func paint(h) -> void:
     for i in TABS.size():
         var r:=tab_rect(i)
         h.box(r,GOLD if i==section else CARD,GOLD if i==section else EDGE)
-        h.words(r.position.x,103,TABS[i],17,INK if i==section else h.PAPER,true,126,HORIZONTAL_ALIGNMENT_CENTER)
+        h.words(r.position.x,103,TABS[i],16,INK if i==section else h.PAPER,true,109,HORIZONTAL_ALIGNMENT_CENTER)
     for i in PAGE:
         var index:=PAGE*leaf+i
         if index>=groups[section].size(): break

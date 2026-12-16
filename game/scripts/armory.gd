@@ -45,8 +45,8 @@ func complete(route:int,number:int) -> void:
     var key:=str(route)
     records[key]=maxi(records.get(key,0),number)
     if route==0: endless_record=maxi(endless_record,number)
-    if route==5:
-        keep_record=maxi(keep_record,number)
+    if route==5 or (route==7 and number>=10 and number<=39):
+        keep_record=maxi(keep_record,number-9 if route==7 else number)
         for item in Data.ITEMS:
             if item.unlock>0 and item.unlock<=keep_record and not owned.has(item.key):
                 owned.append(item.key)
@@ -81,7 +81,7 @@ func restore(config:ConfigFile) -> void:
     if previous is Dictionary: records=previous.duplicate()
     if maps is Dictionary: last_maps=maps.duplicate()
     endless_record=maxi(0,int(records.get("0",0)))
-    keep_record=clampi(int(records.get("5",0)),0,30)
+    keep_record=clampi(maxi(int(records.get("5",0)),int(records.get("7",0))-9),0,30)
     coins = maxi(0, int(config.get_value("shop","coins",0)))
     var saved = config.get_value("shop","owned",[])
     var selected = config.get_value("shop","equipped","sword")

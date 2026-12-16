@@ -118,7 +118,7 @@ func paint(host) -> void:
     host.draw_rect(Rect2(590,99,347,414),Color("#10262b"))
     host.draw_line(Vector2(29,88),Vector2(935,88),Color("#456160"),1.5)
     host.words(29,47,"Camp armory",33,PAPER,true)
-    host.words(31,73,"Round %d   ·   +%d coins this round"%[model.stage+1,model.round_coins],16,TEAL)
+    host.words(31,73,host.stage_label()+"%d   ·   +%d coins"%[model.stage+1,model.round_coins],16,TEAL)
     host.button(host.PREVIOUS_PAGE,"‹")
     host.button(host.NEXT_PAGE,"›")
     host.words(420,58,"%d / %d"%[page+1,Armory.PAGES.size()],20,PAPER,true,92,HORIZONTAL_ALIGNMENT_CENTER)
@@ -169,10 +169,10 @@ func paint(host) -> void:
     if model.shop_return==host.Model.Mode.SUPPLY:
         action="Campaign complete  ›" if model.campaign_complete() else "Supply chest  ›"
         if model.skip_chest():
-            action="Round %d  ›"%(model.stage+2)
+            action=host.stage_label()+"%d  ›"%(model.stage+2)
             var supply:int=model.stage+2
             while not model.chest_at(supply): supply+=1
-            if model.trip.route==0 or supply<30:
-                host.words(610,431,"Next supply after round %d"%supply,15,TEAL,false,307,HORIZONTAL_ALIGNMENT_CENTER)
+            if model.trip.route==0 or supply<model.Trip.length(model.trip.route):
+                host.words(610,431,"Next supply after "+host.stage_label().to_lower()+str(supply),15,TEAL,false,307,HORIZONTAL_ALIGNMENT_CENTER)
     host.button(host.CONTINUE,action,host.overlay_choice==host.CONTINUE_ACTION)
     if host.save_error: host.words(32,533,"Could not save progress on this device.",15,AMBER)

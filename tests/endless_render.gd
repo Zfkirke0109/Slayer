@@ -108,7 +108,7 @@ func run() -> void:
         else:
             check(m.mode==M.Mode.PLAY,"skip directly to next round")
         check(preview==m.stage_title(m.stage),"next arena matches supply")
-    check(screens==29 and m.stage==55,"all intros and round 56")
+    check(screens==30 and m.stage==55,"all intros and round 56")
     tap(game.CONTROLS.pause.get_center())
     await frame("journal")
     DirAccess.remove_absolute(game.save_path)

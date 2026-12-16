@@ -11,6 +11,7 @@ const GROUNDS = [preload("res://art/ground0.png"), preload("res://art/ground1.pn
     preload("res://art/ground3.png"), preload("res://art/ground4.png"), preload("res://art/ground5.png"),
     preload("res://art/ground6.png"), preload("res://art/ground7.png"), preload("res://art/ground8.png")]
 const Boss=preload("res://scripts/captains.gd")
+const ArtView=preload("res://scripts/boss_art_view.gd")
 const Faceoff=preload("res://scripts/faceoff.gd")
 const COMMAND=preload("res://art/command.png")
 const Knockout=preload("res://scripts/knockout.gd")
@@ -135,7 +136,7 @@ func _ready() -> void:
     adapter_line=adapter if adapter!="" else vendor
     print("Slayer renderer: ",driver," | ",vendor," | ",adapter)
     reset_watch()
-    if "campaigns" in OS.get_cmdline_user_args(): winter.open(self,1)
+    if "campaigns" in OS.get_cmdline_user_args(): winter.open(self,Trip.Story.ROUTE,true)
 
 func reset_watch(route:=0,number:=0,offset:=0) -> void:
     if pending_wallet: save_settings()
@@ -282,7 +283,7 @@ func consume_events() -> void:
             cue("warning" if name=="faceoff" else "smash")
         elif name=="down":
             if falls==0: cue("coin")
-            var variant:int=(e[9]+e[10]+e[4])%6
+            var variant:int=(e[9]+e[10]+e[4]+m.kills+["low","sweep","slam","lift","burst"].find(e[7]))%6
             winter.react(self,e,variant,falls==0)
             falls+=1
             # Stack nearby payouts above the spray when one attack clears a group.
@@ -316,10 +317,6 @@ func consume_events() -> void:
                 var variation:int=(e[5]+e[6]+e[3])%3
                 if hits<=2: knockout.impact(Vector2(e[1],402-e[2]),e[3],e[4],variation,rng)
                 var color:Color=winter.palette[(e[5]+variation)%6]
-                match Trip.material(e[3]):
-                    "wood": color=Color("#e69941")
-                    "metal": color=TEAL
-                    "spirit": color=Winter.VIOLET
                 sparks(e[1],e[2],3 if group else 5+4*variation,color)
                 shake=.08
             elif name=="hurt":
@@ -471,7 +468,7 @@ func overlay_action(i:int) -> void:
                 if m.skip_chest(): clear_round()
                 m.leave_shop()
                 if m.mode==Model.Mode.SUPPLY and m.campaign_complete():
-                    winter.open(self,m.trip.route)
+                    winter.open(self,m.trip.route,true,true)
                 overlay_choice=0
                 release_inputs()
         Model.Mode.SUPPLY:
@@ -708,6 +705,9 @@ func game_world() -> void:
     for e in m.enemies:
         shadow_at(e.x,40 if e.kind==3 else 20)
         var sz:float=Model.SCALE[e.profile] if e.profile<25 else Trip.size(e.profile)
+        if e.kind==3 and e.state=="special":
+            ArtView.paint(self,e,sz)
+            continue
         if e.state=="tell":
             var pulse=.6+.35*sin(local_time*19)
             var top=Vector2(e.x,Model.GROUND-e.h-(111*sz))
@@ -720,16 +720,12 @@ func game_world() -> void:
             frame=8+clampi(int((1-e.timer/m.windup(e.kind))*6),0,5)
         elif e.state=="recover":
             frame=14 if e.timer>.28 else 15
-        if e.profile==52: frame=int(m.stage_time*7)%16
         var p:=Vector2(e.x,Model.GROUND-e.h)
         if e.decoy>0: patrol_actor(e.profile,frame,Vector2(960-p.x,p.y),-e.face,sz,0,Color(1,1,1,.48))
         if e.ward: draw_arc(p-Vector2(0,42),51,0,TAU,18,TEAL,3)
         var tilt:float=-e.face*e.flash*1.4 if not reduced else 0
         patrol_actor(e.profile,frame,p,e.face,sz,e.flash,Color.WHITE,tilt)
         winter.enemy_gear(self,e)
-        if e.state=="tell" and e.profile>=25 and e.kind!=3 and not e.gear_turn:
-            var cue_text:String=Trip.entry(e.profile).attack
-            Faceoff.center(self,clampf(e.x,90,870),p.y-124,179,cue_text,14,PAPER)
         if e.chill>0:
             draw_arc(Vector2(e.x,Model.GROUND-46),34,-2.8,1.2,17,Color("#8af3ff"),2,true)
     var hero_frame=int(m.walk_phase) if absf(m.walk_input)>.05 else 0
@@ -755,7 +751,9 @@ func game_world() -> void:
     for shot in m.shots:
         if shot.delay>0: continue
         var p=Vector2(shot.x,Model.GROUND-shot.h)
-        if shot.kind==1:
+        if shot.has("style"):
+            winter.tracer(self,shot,p)
+        elif shot.kind==1:
             var s=signf(shot.v)
             draw_colored_polygon(PackedVector2Array([p+Vector2(-21*s,8),p+Vector2(-7*s,-5),p+Vector2(6*s,-22),p+Vector2(10*s,7)]),AMBER)
         else:
@@ -882,6 +880,9 @@ func coin_mark(center:Vector2) -> void:
     draw_arc(center,6,0,TAU,16,Color("#c5802e"),1.5,true)
     draw_line(center-Vector2(0,3),center+Vector2(0,3),Color("#9a5a24"),2)
 
+func stage_label() -> String:
+    return "STAGE " if m.trip.route==Trip.Story.ROUTE else "ROUND "
+
 func hud() -> void:
     for coin in pickups:
         var p:Vector2=coin.p
@@ -897,11 +898,11 @@ func hud() -> void:
     coin_mark(Vector2(541,37))
     words(561,44,str(inventory.coins),20,AMBER,true)
     var label:String=shop_view.title_for(inventory.equipped) if cabinet_active() else inventory.item().name
-    words(527,72,label,15,PAPER,true)
+    guide.fit(self,527,72,label,15,PAPER,true,129)
     box(Rect2(20,15,277,73),Color("#13272bee"),Color("#526d69"))
-    words(33,39,"ROUND %d" % (m.stage+1),15,TEAL,true)
+    words(33,39,stage_label()+"%d" % (m.stage+1),15,TEAL,true)
     words(163,39,"PACE +%d%%"%floori(m.tempo*100+.0001),14,AMBER,true,120,HORIZONTAL_ALIGNMENT_RIGHT)
-    words(33,69,m.location_name(),17 if m.location_name().length()>19 else 22,PAPER,true)
+    guide.fit(self,33,69,m.location_name(),22,PAPER,true,251)
     box(Rect2(314,15,189,73),Color("#13272bee"),Color("#526d69"))
     words(327,40,"VITALITY    %d / %d" % [m.hp,m.max_hp],15,PAPER,true)
     draw_rect(Rect2(327,53,161,14),Color("#395054"))
@@ -923,39 +924,37 @@ func hud() -> void:
         draw_rect(Rect2(766,121,95*streak,3),AMBER)
     if m.finish_delay>0:
         box(Rect2(331,163,298,47),Color("#10262bf4"),AMBER)
-        words(331,194,"ROUND %d CLEAR"%(m.stage+1),22,PAPER,true,298,HORIZONTAL_ALIGNMENT_CENTER)
+        words(331,194,stage_label()+"%d CLEAR"%(m.stage+1),22,PAPER,true,298,HORIZONTAL_ALIGNMENT_CENTER)
     var boss=null
     for e in m.enemies:
         if e.kind==3:boss=e
-    if boss and boss.profile>=25:
-        var a:=Trip.entry(boss.profile)
-        box(Rect2(255,96,450,55),Winter.BG,AMBER)
-        words(265,118,a.name,16,PAPER,true,285)
-        var hint:String=Trip.hint(boss) if boss.state=="tell" else "PHASE %d"%(Trip.phase(boss)+1)
-        words(553,118,hint,15,AMBER,true,141,HORIZONTAL_ALIGNMENT_RIGHT)
+    if boss:
+        var legacy:bool=boss.profile<25
+        var name_text:String=Boss.CARDS[boss.profile][Boss.NAME] if legacy else Trip.entry(boss.profile).name
+        var hue:=Color(Boss.CARDS[boss.profile][Boss.COLOR]) if legacy else AMBER
+        box(Rect2(255,96,450,55),Winter.BG,hue)
+        words(265,118,name_text,16,PAPER,true,296)
+        words(559,118,"PHASE %d"%(Trip.phase(boss)+1),15,hue,true,136,HORIZONTAL_ALIGNMENT_RIGHT)
+        if boss.state=="special" and boss.art_age<.68:
+            var art:Array=Model.Arts.ARTS[boss.profile]
+            box(Rect2(337,154,286,36),Winter.BG,Color(art[Model.Arts.TONE]))
+            Faceoff.center(self,480,179,276,art[Model.Arts.TITLE],19,PAPER)
         draw_rect(Rect2(265,131,430,7),Winter.EDGE)
-        draw_rect(Rect2(265,131,430.0*boss.hp/boss.max_hp,7),TEAL)
-    elif boss:
-        box(Rect2(313,96,335,44),Color("#17282de8"),Color("#a58162"))
-        var card:Array=Boss.CARDS[boss.profile]
-        var hue:=Color(card[Boss.COLOR])
-        words(323,115,card[Boss.NAME].to_upper(),14,PAPER,true)
-        var hint:String=Boss.signal_for(boss) if boss.state=="tell" else card[Boss.MOVE]
-        words(496,115,hint,14,hue,true,140,HORIZONTAL_ALIGNMENT_RIGHT)
-        draw_rect(Rect2(324,123,311,6),Color("#4f5050"))
-        draw_rect(Rect2(324,123,311.0*boss.hp/boss.max_hp,6),hue)
+        draw_rect(Rect2(265,131,430.0*boss.hp/boss.max_hp,7),hue)
     elif m.command_post:
         box(Rect2(313,96,335,38),Color("#17282de8"),Color("#a58162"))
         Faceoff.center(self,480,121,326,"LEADERS   /   COMMAND POST",15,AMBER)
     if m.stage_time<3.4 and not boss and not m.command_post and not m.in_court:
         box(Rect2(211,100,538,64),Color("#13272bf4"),Color("#829083"))
-        var instruction=["Hold CUT for a combo. JUMP or DASH through danger.","Hold DUCK to slip under flares or cut low.","Jump the captain’s ground wave, then close in."][m.stage%3]
-        if m.trip.route>0: instruction=Trip.ROUTES[m.trip.route]+"   ·   Watch the cues above equipped patrols."
+        var instruction:="Clear the patrol   ·   Hold CUT for a combo"
+        if m.trip.route==Trip.Story.ROUTE:
+            instruction=Trip.Story.CHAPTERS[Trip.Story.chapter(m.stage)]+"   /   Stage %d of %d"%[m.stage+1,Trip.Story.COUNT]
+        elif m.trip.route>0: instruction=Trip.ROUTES[m.trip.route]
         elif m.arena==Model.Endless.FROSTFALL: instruction="Full patrol. Both leaders and all 15 scout uniforms."
         elif m.boss_profile==Trip.CHERUB: instruction="Clear the patrol, then race the clock for six seals."
         elif m.boss_profile>=0: instruction="Defeat the patrol to challenge %s."%Model.Endless.boss_name(m.boss_profile)
         elif m.stage>=3 or m.trip.offset>0: instruction="Endless watch   ·   54 maps   ·   No round limit"
-        words(219,127,"ROUND %d   /   %s"%[m.stage+1,m.stage_title(m.stage).to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
+        words(219,127,stage_label()+"%d   /   %s"%[m.stage+1,m.stage_title(m.stage).to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
         words(219,151,instruction,16,PAPER,false,522,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(27,114,"CLEARED   %d / %d"%[m.stage_kills+int(m.trip.raid_done),m.wave.size()],15,PAPER,true)
@@ -1006,10 +1005,10 @@ func overlay() -> void:
         Model.Mode.PAUSE:
             tag="PAUSED";title="Camp journal";note="Move  A/D    ·    Jump  W    ·    Duck  S    ·    Cut  Space/J    ·    Dash  K    ·    Swap  Q/E"
         Model.Mode.SUPPLY:
-            tag="ROUND %d COMPLETE"%(m.stage+1);title="Open the supply chest"
+            tag=stage_label()+"%d COMPLETE"%(m.stage+1);title="Open the supply chest"
             note="Recover two vitality and choose a buff for your run."
         Model.Mode.LOST:
-            tag="ROUND %d   ·   RUN ENDED"%(m.stage+1);title="The bell still rings"
+            tag=stage_label()+"%d   ·   RUN ENDED"%(m.stage+1);title="The bell still rings"
             note="Your coins and unlocked gear carry over to the next run."
     words(50,87,tag,19,AMBER,true,860,HORIZONTAL_ALIGNMENT_CENTER)
     words(40,150,title,48,PAPER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
@@ -1042,12 +1041,14 @@ func overlay() -> void:
         var footer:String="Blackthorn March"
         if m.trip.route==0:
             footer="Endless watch   ·   Map %d of %d   ·   Next up  %s"%[m.stage%Model.Endless.ORDER.size()+1,Model.Endless.ORDER.size(),m.stage_title(m.stage+1)]
+        elif m.trip.route==Trip.Story.ROUTE:
+            footer="The Stolen Bell   ·   "+Trip.Story.CHAPTERS[Trip.Story.chapter(m.stage)]+"   ·   Stage %d of 54"%(m.stage+1)
         words(100,517,footer,15,TEAL,false,760,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(40,266,"%06d"%m.score,40,AMBER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
         words(40,305,"%d scouts cleared     ·     +%d coins     ·     Best %06d"%[m.kills,m.earned,best],19,TEAL,false,880,HORIZONTAL_ALIGNMENT_CENTER)
         button(RETURN,"Return to camp",overlay_choice==0)
-        button(AGAIN,"Play again",overlay_choice==1)
+        button(AGAIN,"Retry stage" if m.trip.route==Trip.Story.ROUTE else "Play again",overlay_choice==1)
         button(OPEN_SHOP,"Armory",overlay_choice==2)
 
 func _draw() -> void:

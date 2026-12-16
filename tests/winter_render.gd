@@ -41,7 +41,7 @@ func run() -> void:
             await snap("guide%d-%d"%[section,page])
             g.overlay_tap(g.guide.NEXT.get_center())
     g.overlay_tap(g.guide.PREV.get_center())
-    ok(g.guide.section==6,"reverse wrap")
+    ok(g.guide.section==7,"reverse wrap")
     g.overlay_tap(g.BACK.get_center())
     ok(g.m.mode==M.Mode.ROUTES,"back to campaigns")
     g.overlay_tap(g.Winter.NEXT.get_center())

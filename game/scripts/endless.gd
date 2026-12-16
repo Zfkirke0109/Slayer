@@ -26,6 +26,8 @@ const FIRST_WING_BOSS=127
 const FIRST_BLACKTHORN=133
 const FIRST_OFFICER=149
 const SCRIBE=154
+const FIRST_RANGER=155
+const VESPER=170
 
 static var by_id:=index_maps()
 
@@ -54,6 +56,7 @@ static func boss(pos:int) -> int:
         return Captains.profile(pos)
     var area:=expansion(pos)
     if area<0: return -1
+    if area==14: return VESPER
     if area<12: return FIRST_HOLIDAY+14*(area/4)+10+area%4
     if area>=15 and (area-15)%5==4: return FIRST_WING_BOSS+(area-15)/5
     return -1
@@ -86,6 +89,7 @@ static func visitors(pos:int,lap:int) -> Array:
     ids.append(FIRST_BLACKTHORN+pair*2+1)
     # Five rotating patrol officers, in addition to the two Blackthorn guests.
     if pos%2: ids.append(FIRST_OFFICER+(pos/2+lap)%(SCRIBE-FIRST_OFFICER))
+    ids.append(FIRST_RANGER+posmod(pos-3+lap,15))
     return ids
 
 static func prepare(m) -> void:

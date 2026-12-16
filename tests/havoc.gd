@@ -17,7 +17,7 @@ func _initialize() -> void:
             var key:String=item.get("id",item.get("key",""))
             ok(key!="" and not keys.has(key),"nonunique ID "+key)
             keys[key]=true
-    ok(D.ACTORS.size()==130 and D.LEVELS.size()==45 and D.ITEMS.size()==13,"counts")
+    ok(D.ACTORS.size()==146 and D.LEVELS.size()==45 and D.ITEMS.size()==13,"counts")
     for i in 3:
         var season:Array=D.ACTORS.slice(14*i,14*i+14)
         ok(season.filter(func(a):return a.kind==3).size()==4,"boss count")
@@ -83,10 +83,10 @@ func _initialize() -> void:
             if r==5:
                 for row in D.ITEMS.slice(1):
                     ok(bag.owned.has(row.key)==(row.unlock<=n+1),"stage unlock")
-    for i in range(25,155): ok(seen.has(i),"unreachable actor "+str(i))
+    for i in range(25,170): ok(seen.has(i),"unreachable actor "+str(i))
     ok(stages.size()==45,"map rotation")
     for i in range(33,39): ok(equipment.has(i),"missing exclusive "+str(i))
-    for id in range(25,155):
+    for id in range(25,171):
         if id==66: continue
         var m=M.new()
         m.start_stage(0)
@@ -138,12 +138,14 @@ func _initialize() -> void:
         var fx=preload("res://scripts/knockout.gd").new()
         fx.intensity=intensity
         var rng=RandomNumberGenerator.new()
-        for id in [66,52,38,15,17,18,19,37]:
+        fx.burst(332,66,1,1,1,"burst",0,rng)
+        ok(fx.pieces.is_empty() and fx.drops.is_empty(),"noncombat puzzle")
+        for id in [52,38,15,17,18,19,37]:
             fx.burst(332,id,1,1,1,"burst",0,rng)
-        ok(fx.pieces.is_empty() and fx.drops.is_empty(),"protected classes")
+        ok(fx.pieces.size()==[0,14,56][intensity],"living cast")
         for id in [133,67,28]:
             fx.burst(400,id,1,1,1,"lift",0,rng)
-        ok(fx.pieces.size()==[0,6,24][intensity],"intensity")
+        ok(fx.pieces.size()==[0,20,80][intensity],"intensity")
         for t in 220: fx.tick(1.0/60)
         ok(fx.moving==0 and fx.drops.is_empty(),"no stale motion")
     print("Havoc: %d checks, %d failures, %d maps, %d enemy items."%[count,failures,stages.size(),equipment.size()])

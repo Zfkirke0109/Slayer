@@ -2,7 +2,8 @@ extends RefCounted
 ## Optional chapters. Simulation owns all timers, the renderer only reads them.
 const D=preload("res://scripts/havoc_data.gd")
 const Endless=preload("res://scripts/endless.gd")
-const ROUTES=["Endless watch","Christmas","Hanukkah","New Year","Holiday Mix","Slayer’s Keep","Blackthorn patrol"]
+const Story=preload("res://scripts/story.gd")
+const ROUTES=["Endless watch","Christmas","Hanukkah","New Year","Holiday Mix","Slayer’s Keep","Blackthorn patrol","Main campaign"]
 const MILESTONES=[6,12,21,30]
 const KEEP_AT=35
 const CHERUB=66
@@ -38,7 +39,14 @@ static func material(id:int) -> String:
     if id<FIRST: return "adult" if id in [15,16,17,18,19] else "scout"
     return entry(id).material
 
+static func ranged(id:int) -> bool:
+    return id>=Endless.FIRST_RANGER and id<Endless.VESPER
+
+static func length(r:int) -> int:
+    return Story.COUNT if r==Story.ROUTE else 30
+
 static func size(id:int) -> float:
+    if ranged(id): return [.84,1.0,1.15][(id-Endless.FIRST_RANGER)/5]
     if id in range(133,137): return .83
     if entry(id).kind==3: return 1.45
     if id>=141: return 1.13
@@ -51,6 +59,7 @@ static func maps(r:int) -> Array:
     return []
 
 static func location(r:int,number:int,start:int) -> int:
+    if r==Story.ROUTE: return Story.map_index(number)
     if r==0: return Endless.expansion(Endless.position(number,start))
     var list:=maps(r)
     if list.is_empty(): return -1
@@ -79,6 +88,10 @@ func reset(m) -> void:
     var n:int=m.stage
     map_index=location(route,n,offset)
     arrival=3.2 if route==5 and n%5==0 else 0.0
+    if route==Story.ROUTE:
+        arrival=4.4 if n in Story.STARTS else 3.4
+        Story.prepare(m)
+        return
     if route==0:
         Endless.prepare(m)
         return
@@ -95,6 +108,8 @@ func reset(m) -> void:
     elif route==6:
         for i in count+2: lineup.append(SCOUTS+(i*5+n*3)%16)
         lineup.append(Endless.FIRST_OFFICER+n%(Endless.SCRIBE-Endless.FIRST_OFFICER))
+        lineup.insert(2,Endless.FIRST_RANGER+n%15)
+        lineup.insert(7,Endless.FIRST_RANGER+(n+7)%15)
         if n in [9,19,29]: m.boss_profile=[20,21,Endless.SCRIBE][n/10]
     else:
         for i in count:
@@ -139,6 +154,9 @@ func clock_tick(m,dt:float) -> void:
     if absf(m.x-seals[seal])<34 and m.height<27:
         seal+=1
         m.emit_cue("chime",m.x)
+        if seal==3:
+            # The second half of the timed interlude sends a sweep of falling halos.
+            for i in 5: mark(840-175*i,46,1.4+i*.35,"halo")
         if seal==seals.size():
             clock=-1
             raid_done=true
@@ -168,8 +186,8 @@ func tick(m,dt:float) -> void:
         if z.t>0: continue
         if absf(z.x-m.x)<z.radius and m.height<43 and m.dash<=0:
             if z.style in ["ice","foam"]: slow=1.3
-            elif z.style in ["flight","judgment"]: clock=maxf(.01,clock-2.5)
-            elif z.style!="star": m.damage(1,z.x)
+            elif z.style in ["flight","judgment","halo"]: clock=maxf(.01,clock-2.5)
+            elif z.style!="star": m.damage(2 if m.in_court else 1,z.x)
         if z.style!="star": m.emit_cue("pulse",z.x,5)
     zones=zones.filter(func(z):return z.t>0)
 
@@ -179,6 +197,8 @@ static func phase(e:Dictionary) -> int:
 static func hint(e:Dictionary) -> String:
     var move:String=entry(e.profile).move
     if move in ["pair","fan","echo","ray","cone","glint","ricochet","spark","beam","eight","gust","spiral","dark","flash"]: return "DUCK"
+    if ranged(e.profile): return "JUMP" if move in ["pebble","cross"] else "DUCK"
+    if move=="vesper": return ["MOVE","JUMP","DUCK"][e.beat%3]
     if move=="ledger": return "DUCK" if e.beat%2 else "MOVE"
     if move=="turn": return "DUCK" if e.beat%2==0 else "JUMP"
     if move in ["scatter","sky","timer","mark","bloom","rain","midnight","constellation","lock","frost","toast","forge"]: return "MOVE"
@@ -199,6 +219,24 @@ func summon(m,e,profile:int) -> void:
     ally.hp=2
     ally.max_hp=2
 
+# The five silhouettes correspond to five arcade paths. Every follow-up
+# stays in the announced lane, including the delayed Eagle volleys.
+func patrol_volley(m,e,style:String) -> void:
+    var rank:int=(e.profile-Endless.FIRST_RANGER)/5
+    var count:int={"pebble":1,"bow":1,"cross":2,"sparkline":1,"thunder":3}[style]
+    if rank==2: count+=1
+    var low:=style in ["pebble","cross"]
+    for i in count:
+        var speed:float={"pebble":212,"bow":240,"cross":276,"sparkline":395,"thunder":246}[style]+rank*19
+        var wait:=i*.23
+        var distance:=13 if low else 64
+        if style=="thunder":
+            distance=57+i*6
+            speed+=i*24
+            wait=i*.04
+        m.launch(e.x,distance,e.face*speed,1 if low else 0,wait)
+        m.shots.back().style=style
+
 func release(m,e) -> void:
     var a:=entry(e.profile)
     var p:=phase(e) if e.kind==3 else 0
@@ -206,6 +244,17 @@ func release(m,e) -> void:
     var alternate:bool=e.beat%2==1
     e.h=0
     match a.move:
+        "pebble","bow","cross","sparkline","thunder":
+            patrol_volley(m,e,a.move)
+        "vesper":
+            m.emit_cue("chime",e.x)
+            match e.beat%3:
+                0:
+                    for i in 2+p:
+                        var side:int=1 if i%2 else -1
+                        mark(m.x+side*((i+1)/2)*147,51,1.15+i*.18,"toll")
+                1: wave(m,e,1+p,186+p*24)
+                2: volley(m,e,3+p,.22)
         "ledger":
             if alternate:
                 volley(m,e,2+p,.19)

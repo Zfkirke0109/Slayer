@@ -72,18 +72,60 @@ def add(id,name,role,weapon,attack,material,move,motif,boss=False):
     melee='bell lunge combo leap slide smash sweep jab bash guard speed triple dodge dash roll snap spin parry shove pounce bounce flutter brace dive ghost drift'.split()
     kind=3 if boss else (1 if move in ['smash','bash','guard','brace','sweep','shove','parry'] else 0 if move in melee else 2)
     actors.append(dict(id=id,name=name,role=role,weapon=weapon,attack=attack,material=material,move=move,motif=motif,kind=kind))
+# Retain IDs for saved maps and enemy behavior. The original objects are
+# now costumes, family crests, headdresses and handheld festival props.
+roles={
+ 28:"Gingerbread baker",33:"Parade guard",34:"Bonfire porter",37:"Moonlit cantor",
+ 39:"Candle bearer",40:"Festival dancer",41:"Lantern runner",42:"Fire dancer",
+ 43:"Mint defender",44:"Night ranger",45:"Festival calligrapher",46:"Shield bearer",
+ 47:"Lantern watch",48:"Veiled illusionist",49:"Master of lights",50:"Festival king",
+ 51:"Lantern keeper",52:"Pageant champion",59:"Tower lookout",60:"Prism dancer",
+ 62:"Masquerade captain",63:"Master of revels",
+ 67:"Gatehouse guard",69:"Wall runner",71:"Bridge porter",72:"Locksmith",73:"Torch bearer",
+ 75:"Shield runner",76:"Winged sentry",77:"Banquet server",78:"Royal carver",
+ 79:"Chandelier acrobat",80:"Veiled courtier",82:"Standard bearer",83:"Pantry raider",
+ 85:"Court dancer",87:"Ink artist",89:"Book porter",90:"Quill runner",91:"Navigator",
+ 92:"Library attendant",93:"Folding artist",94:"Keeper of hours",95:"Royal notary",
+ 97:"Houndskin runner",98:"Copper smith",99:"Forge guard",100:"Blacksmith",
+ 101:"Lodestone adept",102:"Ash dancer",104:"Chain acrobat",105:"Glass artisan",
+ 107:"Winged dancer",108:"Stargazer",110:"High astronomer",111:"Prism guard",
+ 112:"Mist walker",114:"Meteor rider",115:"Eclipse knight",117:"Coin juggler",
+ 118:"Vault warden",119:"Mirror duelist",121:"Gem runner",122:"Court illusionist",
+ 124:"Royal herald",125:"Royal sentinel",127:"Captain of the gate",128:"Lord of the feast",
+ 129:"Royal cartographer",130:"Lord of the forge",131:"High astrologer",132:"Usurper king"}
+aliases={41:"Eightfold Lamplighter",52:"Dreidel Masquerader",71:"Drawbridge Giant",78:"Banquet Brute",
+ 82:"Royal Standard Bearer",89:"Bookstack Bruiser",97:"Copper Hound",100:"Anvil Giant",
+ 104:"Chainwheel Acrobat",105:"Royal Glassblower",108:"Star Dial Reader",110:"Orrery Sage",
+ 114:"Meteor Jester",117:"Gilt Juggler",121:"Beetle Rider",124:"Throne Herald"}
+props={69:"Split-toe boots",71:"Bridge beam",76:"Carved wing mantle",83:"Cupboard doors",
+ 89:"Leather-bound folios",97:"Houndskin boots",104:"Chain hoop",114:"Painted stone ball"}
 for i,a in enumerate(holiday+castle['enemies']+castle['bosses']):
-    n=i+1
-    if n<=42:
-        mat='adult' if n in [1,2,3,5,6,7,8,11,12,14,29,30,31,32,33,34,37,40,41] else 'spirit' if n in [13,18,24,36,38] else 'metal'
-        mat={4:'wood',9:'wood',10:'wood',28:'relic',42:'puzzle'}.get(n,mat)
-    else:
-        mat={'construct':'metal','adult_humanoid':'adult','spirit':'spirit'}[a.get('target_class','construct')]
-        if n-42 in [5,12,17,23,27+0,63] and mat=='metal':mat='wood'
-    add(a['id'],a['name'],a.get('style',a['role']),a['weapon'],a.get('attack',['Portcullis','Royal Feast','Star Chart','Steam Lock','Syzygy','False Throne'][i%6]),mat,moves[i],motifs[i],a['role']=='boss' or n>102)
+    uid=i+25
+    mat='puzzle' if uid==66 else 'adult'
+    role=roles.get(uid,a.get('style',a['role']))
+    name=aliases.get(uid,a['name'])
+    attack=a.get('attack',['Portcullis','Royal Feast','Star Chart','Steam Lock','Syzygy','False Throne'][i%6])
+    add(a['id'],name,role,props.get(uid,a['weapon']),attack,mat,moves[i],motifs[i],a['role']=='boss' or uid>=127)
 for i,(role,name,attack,prop,move,motif) in enumerate(extras):
     add('blackthorn_%02d'%(i+1),name,role,prop,attack,'adult' if i//4==2 else 'scout',move,motif,boss=move=='ledger')
-assert len(actors)==130 and len(set(a['id'] for a in actors))==130
+# Three ranks share five readable attack silhouettes. IDs 155–169 are
+# grouped by rank so that the encounters can ramp without random selection.
+ranged=[
+    ("Slingshot","Acorn Skip","pebble"),
+    ("Trail Bow","Sky Ribbon","bow"),
+    ("Crossbow","Twin Pins","cross"),
+    ("Spark Rifle","Flash Line","sparkline"),
+    ("Thunder Shotgun","Thunder Fan","thunder")]
+for rank,names in [
+    ("Cub Scout",["Benny Bark","Perry Pine","Nico Knot","Finn Fizz","Teddy Boom"]),
+    ("Boy Scout",["Rowan Skip","Archie Reed","Gus Flint","Rory Spark","Sawyer Storm"]),
+    ("Eagle Scout",["Clay Kestrel","Ash Arrow","Rook Talon","Phoenix Ray","Thundercrest"])]:
+    for name,(weapon,attack,move) in zip(names,ranged):
+        add("ranger_%02d"%(len(actors)-129),name,rank,weapon,attack,"scout",move,move)
+add("vesper","Vesper, the Bell Thief","Exiled bell ringer","The stolen clapper","Last Toll",
+    "adult","vesper","vesper",True)
+assert len(actors)==146 and len(set(a['id'] for a in actors))==146
+assert all(a["material"] in ("adult","scout","puzzle") for a in actors)
 assert len(motifs)==len(moves)==108
 weapons=[dict(key='chainsaw',name='Briar Chainsaw',price=15750,bonus=2,reach=100,delay=.18,perk='Hold CUT for a roaring combo',unlock=0)]
 for a,(bonus,reach,delay) in zip(castle['weapons'],[(8,107,.48),(4,117,.23),(4,92,.29),(5,142,.37),(2,184,.41),(5,134,.35),(5,169,.39),(2,82,.18),(3,185,.41),(6,141,.37),(10,120,.48),(8,192,.36)]):

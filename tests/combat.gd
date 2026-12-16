@@ -172,15 +172,15 @@ func _initialize() -> void:
         demo.strike()
         var hp=dummy.hp
         demo.strike()
-        check(hp==18-demo.bag.item().bonus and dummy.hp==hp,"single strike damage %d"%i)
-        check((back.hp<19)==(i in [5,12]),"rear sweep %d"%i)
+        check(hp==dummy.max_hp-demo.power-demo.bag.item().bonus and dummy.hp==hp,"single strike damage %d"%i)
+        check((back.hp<back.max_hp)==(i in [5,12]),"rear sweep %d"%i)
         check(demo.shots.is_empty()==(i in [7,16]),"flare parry %d"%i)
         demo.slash_cd=0
         demo.combo_step=2
         demo.attack()
         demo.strike()
-        check((distant.hp<19)==(i==8),"storm finisher %d"%i)
-        check((back.hp<19)==(i in [4,5,12]),"rear finisher %d"%i)
+        check((distant.hp<distant.max_hp)==(i==8),"storm finisher %d"%i)
+        check((back.hp<back.max_hp)==(i in [4,5,12]),"rear finisher %d"%i)
     # Check crowd control and perks that depend on the target surviving a hit.
     for slot in [9,11,13,14,15,16]:
         var gear_test=M.new()
@@ -331,11 +331,11 @@ func _initialize() -> void:
     alien.chain_time=1
     alien.attack()
     alien.strike()
-    check(target.hp==19 and alien.eggs.is_empty(),"retracted reach")
+    check(target.hp==target.max_hp and alien.eggs.is_empty(),"retracted reach")
     ticks(alien,11)
-    check(target.hp==15 and alien.eggs.size()==1,"one egg and one hit at extension")
+    check(target.hp==target.max_hp-4 and alien.eggs.size()==1,"one egg and one hit at extension")
     ticks(alien,41)
-    check(target.hp==12 and alien.eggs.is_empty(),"egg bursts on the ground")
+    check(target.hp==target.max_hp-7 and alien.eggs.is_empty(),"egg bursts on the ground")
     var dash_run=M.new()
     dash_run.bag.coins=19600
     dash_run.bag.purchase(17)
@@ -343,7 +343,7 @@ func _initialize() -> void:
     ram_target.x=dash_run.x+60
     dash_run.evade()
     ticks(dash_run,11)
-    check(ram_target.hp==15,"ram dash deals damage once")
+    check(ram_target.hp==ram_target.max_hp-4,"ram dash deals damage once")
     var seen:Dictionary={}
     var cycle:Array=[]
     for number in range(108):
@@ -398,7 +398,7 @@ func _initialize() -> void:
         if number%54==4:
             for member in 17: check(mixed.has(member),"full roster muster")
         check(patrol.command_post==(patrol.boss_profile in M.Captains.LEADERS),"post only in adult encounters")
-    check(seen.size()==155 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
+    check(seen.size()==171 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
     check(cycle==M.Captains.ORDER+M.Captains.ORDER,"two rotations of ten unique bosses")
     check(M.Captains.CARDS.size()==10 and cycle.slice(0,10).filter(func(id):return id in M.Captains.LEADERS).size()==3,"three adult and seven scout bosses")
     for id in M.Captains.ORDER:

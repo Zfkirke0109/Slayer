@@ -1,12 +1,12 @@
 extends RefCounted
 ## Hostile equipment IDs 0–32 share armory art. 33+ have no shop registration.
 const Shop=preload("res://scripts/armory.gd")
-const TROPHIES=["Briar Drum","Rift Lantern","Crow Standard","Echo Chime","Void Dial","Ash Comet"]
+const TROPHIES=["Briar Drum","Rift Lantern","Crow Standard","Echo Chime","Void Dial","Ash Comet","Slingshot","Trail Bow","Crossbow","Spark Rifle","Thunder Shotgun"]
 const TIERS=[[2,3,9,33],[4,7,11,34,35],[8,12,14,22,36],[24,29,31,37,38]]
 const START=[5,12,21,30]
 
 static func pick(route:int,stage:int,sequence:int,kind:int,profile:int) -> int:
-    if kind==3 or profile<0 or profile>=25+Shop.Data.ACTORS.size() or profile==66: return -1
+    if kind==3 or profile<0 or profile>=155 or profile==66: return -1
     var level:=stage+1+(12 if route==5 else 0)
     var tier:=-1
     for i in START.size():
@@ -21,7 +21,7 @@ static func label(id:int) -> String:
     return Shop.ITEMS[id].name if id<33 else TROPHIES[id-33]
 
 static func cue(id:int) -> String:
-    if id in [7,8,14,22,29,36,38]: return "DUCK"
+    if id in [7,8,14,22,29,36,38,40,42,43]: return "DUCK"
     if id in [34,37]: return "MOVE"
     return "JUMP"
 

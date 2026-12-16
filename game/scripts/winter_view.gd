@@ -1,7 +1,10 @@
 extends RefCounted
 const T=preload("res://scripts/expedition.gd")
 const Endless=T.Endless
-const Gear=preload("res://scripts/foe_gear.gd")
+const StoryView=preload("res://scripts/story_view.gd")
+const RAIL=[7,0,1,2,3,4,5,6]
+var from_camp:=false
+var ending:=false
 const D=T.D
 const F=preload("res://scripts/faceoff.gd")
 const ITEMS=preload("res://art/havoc/gear.png")
@@ -132,6 +135,8 @@ func encounter_overlays(h) -> void:
         h.draw_line(p-Vector2(z.radius,0),p+Vector2(z.radius,0),c,4)
         h.draw_line(p-Vector2(z.radius*f,7),p+Vector2(z.radius*f,-7),W,3)
         F.center(h,p.x,341,120,{"gift":"GIFT","star":"STAR +","flight":"FLIGHT","ice":"ICE","foam":"FOAM"}.get(z.style,"!"),15,c)
+        if z.style=="halo":
+            h.draw_arc(Vector2(z.x,364-142*f),24,0,TAU,22,GOLD,4)
         if z.style=="gift":
             h.box(Rect2(z.x-17,310-65*f,34,28),Color("#b73e37"),GOLD)
             h.draw_line(Vector2(z.x,310-65*f),Vector2(z.x,338-65*f),GOLD,5)
@@ -153,10 +158,13 @@ func encounter_overlays(h) -> void:
         h.draw_line(goal,goal+Vector2.UP.rotated(t*2)*18,c,3)
         h.box(Rect2(245,93,470,58),BG,c)
         F.center(h,480,117,455,"MIDNIGHT   %02ds     /     SEALS   %d OF 6"%[ceili(trip.clock),trip.seal],19,c)
-        F.center(h,480,139,455,"Run to each clock. Jump the light. Feathers add time.",15,W)
+        F.center(h,480,139,455,"Reach all six seals. Feathers add time.",15,W)
 
 func intro(h) -> void:
     var m=h.m
+    if m.trip.arrival>0 and m.trip.route==T.Story.ROUTE:
+        StoryView.arrival(h)
+        return
     var id:int=m.boss_profile
     var keep:bool=m.trip.arrival>0
     var time:float=3.2-m.trip.arrival if keep else 3.9-m.intro_left
@@ -187,8 +195,9 @@ func intro(h) -> void:
         actor(h,id,frame,Vector2(px,py),-1,2.44)
         F.center(h,480,56,925,("SCRIBE   /   " if id==Endless.SCRIBE else "")+a.name.to_upper(),29,GOLD)
         if m.in_court: h.words(25,520,m.location_name().to_upper(),16,GOLD,true)
-        F.center(h,480,448,898,a.attack,26,W)
-        F.center(h,480,482,898,"Run to the six seals before midnight" if id==66 else a.weapon,18,TEAL)
+        F.center(h,480,448,898,a.role,25,W)
+        if id==66 or (time>=1.25 and time<2.55):
+            F.center(h,480,482,898,"Run to the six seals before midnight" if id==66 else a.weapon,18,TEAL)
     h.words(755,520,"TAP TO SKIP   ›",16,GOLD,true)
 
 func gear(h,slot:int,anchor:Vector2,angle:float,zoom:float,face:int,frame:int) -> void:
@@ -245,44 +254,47 @@ func enemy_gear(h,e) -> void:
     var angle:float=-.45 if active else -.94
     if e.state=="recover" and not e.gear_turn: angle=.16
     h.paint_gear(e.gear,p+Vector2(16*e.face,6),angle,.61,e.face)
-    if e.gear_turn:
-        var label:=Gear.label(e.gear)
-        if active: label+="  /  "+Gear.cue(e.gear)
-        var w:float=h.headline.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+16
-        var x:=clampf(p.x,w*.5+4,956-w*.5)
-        var y:float=p.y-88-(e.id%2)*25
-        h.box(Rect2(x-w*.5,y,w,21),BG,GOLD if active else EDGE)
-        F.center(h,x,y+16,w,label,13,GOLD if active else TEAL)
     if e.haste>0: h.draw_arc(p,36,0,TAU,20,TEAL,2)
+
+func tracer(h,shot:Dictionary,p:Vector2) -> void:
+    var tail:=Vector2(-signf(shot.v),0)
+    match shot.style:
+        "pebble":
+            h.draw_circle(p,7,BG)
+            h.draw_circle(p,5,GOLD)
+            h.draw_circle(p+Vector2(1,-2),2,W)
+        "cross","bow":
+            var tone:=GOLD if shot.kind==1 else TEAL
+            h.draw_line(p+tail*32,p,tone,4)
+            for side in [-1,1]:
+                h.draw_line(p,p+tail*9+Vector2(0,side*5),W,2)
+                h.draw_line(p+tail*21,p+tail*28+Vector2(0,side*5),tone,3)
+        "sparkline":
+            h.draw_line(p+tail*56,p,VIOLET,7)
+            h.draw_line(p+tail*35,p,W,3)
+        "thunder":
+            h.draw_line(p+tail*16,p,Color("#ff7548"),5)
+            h.draw_circle(p,4,W)
 
 func react(h,e:Array,variant:int,audible:=true) -> void:
     var id:int=e[4]
     if h.effects==0 or not T.valid(id): return
-    var mat:=T.material(id)
     var px:float=e[1]
-    if mat in ["adult","spirit","relic"] or h.effects==1:
+    if h.effects==1:
         reactions.append({"id":id,"x":px,"face":e[5],"dir":e[6],"age":0.0,"life":1.26,"style":variant%3})
-    if mat in ["wood","metal","scout"]:
-        var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
-        h.knockout.burst(px,id,e[5],sz,e[6],e[7],e[8],h.rng,variant)
-        if audible: h.cue("splat" if mat=="scout" else "smash")
-    else:
-        h.sparks(px,40,18,TEAL if mat=="spirit" else GOLD)
+    var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
+    h.knockout.burst(px,id,e[5],sz,e[6],e[7],e[8],h.rng,variant)
+    if audible: h.cue("splat" if h.effects==2 else "smash")
 
 func paint_reactions(h) -> void:
     for r in reactions:
         var u:float=r.age/r.life
         var id:int=r.id
-        var mat:=T.material(id)
         var fade:=Color(1,1,1,1-smoothstep(.4,1,u))
         var p:=Vector2(r.x,402)
         var frame:=int(r.age*10)%8
         var angle:=0.0
-        if mat=="spirit" or id==38:
-            p.y-=u*117
-            for j in 7: h.draw_circle(p+Vector2(sin(j*4+u*6)*44,-j*13),4,Color(TEAL,1-u))
-        elif mat=="relic": frame=int(16*(1-(1-u)*(1-u)))
-        elif not h.reduced:
+        if not h.reduced:
             p.x+=r.dir*u*(115 if r.style==0 else 31)
             if r.style==1: angle=r.dir*u*1.45
             if r.style==2: frame=13
@@ -290,35 +302,44 @@ func paint_reactions(h) -> void:
         else: h.patrol_actor(id,frame,p,r.face,h.Model.SCALE[id],0,fade,angle)
 
 
-func open(h,r:int=-1) -> void:
+func open(h,r:int=-1,standalone:=false,finished:=false) -> void:
+    from_camp=standalone or finished
     h.release_inputs()
     h.m.mode=h.Model.Mode.ROUTES
     choose(h,h.m.trip.route if r<0 else r)
+    ending=finished and route==T.Story.ROUTE
     h.sync_music(0)
 
 func choose(h,r:int) -> void:
-    route=posmod(r,7)
+    ending=false
+    route=posmod(r,T.ROUTES.size())
     pick=0
     replay=0
     var options:=T.maps(route)
     var saved:String=h.inventory.last_maps.get(str(route),"")
     for i in options.size():
         if D.LEVELS[options[i]].id==saved: pick=i
-    if route!=0: replay=mini(29,int(h.inventory.records.get(str(route),0)))
+    if route!=0: replay=clampi(int(h.inventory.records.get(str(route),0)),0,T.length(route)-1)
 
 func row(i:int) -> Rect2:
-    return Rect2(28,97+i*60,278,52)
+    return Rect2(28,94+RAIL.find(i)*54,278,48)
 
 func change(h,dir:int) -> void:
-    if route==0:
+    if route==T.Story.ROUTE:
+        replay=posmod(replay+dir,T.Story.COUNT)
+        ending=false
+    elif route==0:
         pick=posmod(pick+dir,Endless.ORDER.size())
     elif route==5:
-        replay=posmod(replay+dir,mini(30,h.inventory.keep_record+1))
+        replay=posmod(replay+dir,mini(30,int(h.inventory.records.get("5",0))+1))
     elif route==6: replay=posmod(replay+dir,mini(30,int(h.inventory.records.get("6",0))+1))
     elif route>0: pick=posmod(pick+dir,T.maps(route).size())
     h.cue("dash")
 
 func start(h) -> void:
+    if route==T.Story.ROUTE and replay>int(h.inventory.records.get(str(route),0)):
+        h.cue("warning")
+        return
     if route==5 and h.inventory.endless_record<T.KEEP_AT:
         h.cue("warning")
         return
@@ -329,6 +350,9 @@ func start(h) -> void:
 
 func tap(h,p:Vector2) -> void:
     if CLOSE.has_point(p):
+        if from_camp:
+            h.return_to_camp()
+            return
         h.m.mode=h.Model.Mode.PAUSE
         h.overlay_choice=0
     elif ARCHIVE.has_point(p): h.guide.open(h)
@@ -340,14 +364,17 @@ func tap(h,p:Vector2) -> void:
     elif route in [1,2,3,4] and Rect2(347,357,570,69).has_point(p):
         replay=posmod(replay+1,mini(30,int(h.inventory.records.get(str(route),0))+1))
     else:
-        for i in 7:
-            if row(i).has_point(p): choose(h,i)
+        for i in RAIL:
+            if row(i).has_point(p):
+                choose(h,i)
+                return
+        if route==T.Story.ROUTE: StoryView.tap(h,p)
 
 func key(h,k:int) -> void:
     match k:
         KEY_ESCAPE,KEY_P,KEY_BACKSPACE: tap(h,CLOSE.get_center())
         KEY_G,KEY_TAB: h.guide.open(h)
-        KEY_UP,KEY_DOWN: choose(h,route+(1 if k==KEY_DOWN else -1))
+        KEY_UP,KEY_DOWN: choose(h,RAIL[posmod(RAIL.find(route)+(1 if k==KEY_DOWN else -1),RAIL.size())])
         KEY_LEFT,KEY_Q: change(h,-1)
         KEY_RIGHT,KEY_E: change(h,1)
         KEY_ENTER,KEY_SPACE: start(h)
@@ -355,10 +382,13 @@ func key(h,k:int) -> void:
 
 func menu(h) -> void:
     h.draw_rect(Rect2(0,0,960,540),BG)
-    h.words(29,56,"Choose a campaign",32,W,true)
+    h.words(29,56,"The Stolen Bell" if route==T.Story.ROUTE else "Choose a campaign",32,W,true)
     h.button(ARCHIVE,"Field guide")
-    h.button(CLOSE,"‹   Back")
-    for i in 7: h.button(row(i),T.ROUTES[i],i==route)
+    h.button(CLOSE,"‹   Camp" if from_camp else "‹   Back")
+    for i in RAIL: h.button(row(i),T.ROUTES[i],i==route)
+    if route==T.Story.ROUTE:
+        StoryView.route(h,replay,clampi(int(h.inventory.records.get(str(route),0)),0,T.Story.COUNT),ending)
+        return
     var options:=T.maps(route)
     var idx:=T.location(route,replay,pick)
     var clip:=Rect2(345,97,570,235)
@@ -367,8 +397,9 @@ func menu(h) -> void:
         var ground:int=Endless.arena(pick) if route==0 else replay%9
         h.draw_texture_rect(h.GROUNDS[ground],clip,false)
     h.draw_rect(Rect2(345,258,570,74),Color("#0c2028ed"))
-    var title:String=D.LEVELS[idx].name if idx>=0 else ("22 Blackthorn profiles" if route==6 else "The Hollow Bell")
+    var title:String=D.LEVELS[idx].name if idx>=0 else ("Blackthorn patrol" if route==6 else "The Hollow Bell")
     if route==0: title=Endless.title(pick,h.Model.NAMES)
+    if route==6: title=h.Model.NAMES[replay%9]
     h.words(362,287,title,22,W,true)
     h.words(362,315,T.ROUTES[route].to_upper()+"    /    "+("ALL MAPS    /    UNLIMITED ROUNDS" if route==0 else "ROUND %02d OF 30"%(replay+1)),15,TEAL,true)
     var locked:bool=route==5 and h.inventory.endless_record<T.KEEP_AT
@@ -378,7 +409,7 @@ func menu(h) -> void:
         note="Choose any starting map   ·   54 maps in rotation"
         if opponent>=0: note="First encounter   ·   "+Endless.boss_name(opponent)
     elif locked: note="Clear 35 endless rounds   ·   Best %d / 35"%h.inventory.endless_record
-    elif route==5: note=D.LEVELS[idx].wing+"   /   Cleared %d of 30"%h.inventory.keep_record
+    elif route==5: note=D.LEVELS[idx].wing+"   /   Cleared %d of 30"%int(h.inventory.records.get("5",0))
     elif route==6: note="Patrol officers   /   Bosses 10, 20, 30"
     elif route>0: note="Tap to change round   ·   %02d    /    Bosses 6, 12, 21, 30"%(replay+1)
     h.box(Rect2(345,350,570,64),CARD,EDGE)
