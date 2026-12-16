@@ -1,5 +1,5 @@
 extends RefCounted
-## The order repeats every 30 rounds. Each entry keeps its own tell, dialogue and colors.
+## The original ten captains occupy every third slot through 30 in each watch loop. Each entry keeps its own tell, dialogue and colors.
 const ORDER = [17,8,20,18,9,21,19,22,23,24]
 const LEADERS = [15,16,17,18,19]
 const INTRO_TIME := 3.9

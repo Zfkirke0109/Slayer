@@ -70,6 +70,14 @@ func reset_motion() -> void:
     moving=0
     elapsed=0.0
 
+# Expansion stages share the combat renderer with the nine persistent grounds.
+# Release only the departing expansion surface, never the other arenas.
+func forget(arena:int) -> void:
+    reset_motion()
+    if floors.has(arena):
+        floors[arena].queue_free()
+        floors.erase(arena)
+
 func clear() -> void:
     reset_motion()
     for viewport in floors.values():

@@ -150,7 +150,7 @@ func run_checks() -> void:
     tap(7,Vector2(228,466),false)
     for i in 2: await physics_frame
     check(not game.m.ducking,"release crouch")
-    game.m.start_stage(3)
+    game.m.start_stage(Model.Endless.ORDER.find(3))
     game.m.stage_time=5
     game.m.invuln=0
     game.m.spawn_in=100
@@ -189,7 +189,7 @@ func run_checks() -> void:
     await RenderingServer.frame_post_draw
     var original:Image=fx.floors[3].get_texture().get_image()
     check(original.get_used_rect().size.x>450,"persistent surface populated")
-    game.m.start_stage(12)
+    game.m.start_stage(Model.Endless.ORDER.find(3)+54)
     game.m.stage_time=6
     game.m.invuln=0
     game.m.spawn_in=100
@@ -206,7 +206,7 @@ func run_checks() -> void:
     check(original.get_data()!=updated.get_data(),"new remains accumulate on revisit")
     check(fx.floors.size()==1,"constant texture count on revisit")
     for arena in range(3,9):
-        game.m.start_stage(arena)
+        game.m.start_stage(Model.Endless.ORDER.find(arena))
         game.m.stage_time=6
         game.m.invuln=0
         game.m.spawn_in=100

@@ -45,8 +45,12 @@ static func paint(host) -> void:
     var jolt:=maxf(0,1-absf(time-1.94)*7)
     var offset:=sin(time*103)*jolt*5
     var lift:=absf(sin(time*12))*(1-arrival)*8
-    var bg:Texture2D=host.GROUNDS[m.arena]
-    host.draw_texture_rect(bg,Rect2(-40-time*6,-20,1080,608),false,Color(.61,.62,.71))
+    var backdrop:=Rect2(-40-time*6,-20,1080,608)
+    if m.trip.map_index>=0:
+        host.winter.landscape(host,m.trip.map_index,backdrop)
+        host.draw_rect(Rect2(0,0,960,540),Color(.03,.06,.12,.36))
+    else:
+        host.draw_texture_rect(host.GROUNDS[m.arena],backdrop,false,Color(.61,.62,.71))
     host.draw_rect(Rect2(0,0,960,540),Color(.04,.065,.12,.39))
     # Two moving shafts of light meet at the line of the duel.
     for side in [-1,1]:

@@ -4,6 +4,7 @@ enum Mode { PLAY, PAUSE, SUPPLY, LOST, SHOP, GUIDE, ROUTES }
 const Armory = preload("res://scripts/armory.gd")
 const Captains=preload("res://scripts/captains.gd")
 const Trip=preload("res://scripts/expedition.gd")
+const Endless=Trip.Endless
 const Gear=preload("res://scripts/foe_gear.gd")
 var trip=Trip.new()
 var bolts:Array=[]
@@ -14,7 +15,10 @@ var motor:=0.0
 var swing_age:=1.0
 
 func stage_title(number:int) -> String:
-    return trip.title(number) if trip.map_index>=0 else NAMES[number%NAMES.size()]
+    if trip.route==0:
+        return Endless.title(Endless.position(number,trip.offset),NAMES)
+    if trip.route==6: return NAMES[number%NAMES.size()]
+    return trip.title(number)
 
 func blocked() -> bool:
     return intro_left>0 or trip.arrival>0 or finish_delay>=0
@@ -27,7 +31,7 @@ func to_chapter(route:int,number:int,first_map:int=0) -> bool:
     if route==5 and bag.endless_record<Trip.KEEP_AT: return false
     if number>int(bag.records.get(str(route),0)) or (route==0 and number>0): return false
     trip.route=route
-    trip.offset=first_map
+    trip.offset=posmod(first_map,Endless.ORDER.size()) if route==0 else first_map
     if route==5 or number>0:
         max_hp=9+number/4
         hp=max_hp
@@ -102,27 +106,6 @@ func upgrade_choices() -> Array:
                     choices[i]=alternative
                     break
     return choices
-
-func make_wave(number:int) -> Array:
-    if number<WAVES.size(): return WAVES[number].duplicate()
-    var rng:=RandomNumberGenerator.new()
-    rng.seed=number*7919+17
-    var lineup:Array=[]
-    var count:=mini(22,8+int(number/2.0))
-    for i in count:
-        var kind:=rng.randi_range(0,2)
-        if i>0 and kind==2 and lineup.back()==2: kind=rng.randi_range(0,1)
-        lineup.append(kind)
-    if number%9==4:
-        # Every Frostfall muster starts with one of each patrol uniform, including
-        # both Eagle color guards. Keep the usual active-enemy cap.
-        lineup=MUSTER_ROLES+lineup.slice(MUSTER_ROLES.size())
-    if number%3==2:
-        if Captains.profile(number) in Captains.LEADERS:
-            lineup[-2]=0
-            lineup[-1]=1
-        lineup.append(3)
-    return lineup
 
 # A role sets health and attack type. Each profile has its own uniform, gait and movement.
 const RANK_NAMES = ["Wolf Cub", "Bear Cub", "Webelos Cub", "Tenderfoot", "Second Class",
@@ -205,14 +188,11 @@ func start_stage(number: int) -> void:
     stage = number
     command_post=false
     intro_left=0.0
-    boss_profile=Captains.profile(stage) if stage%3==2 else -1
-    boss_index=int(stage/3.0)%Captains.ORDER.size()
     tempo = pace_bonus(number)
     rank_counts.fill(0)
     ducking = false
     pending_slot = -1
     arena = stage%NAMES.size()
-    wave = make_wave(stage)
     trip.reset(self)
     bolts.clear()
     footing=0
@@ -682,10 +662,7 @@ func step(dt:float, move:float) -> void:
                 return
             enter_post()
         if kind!=3 and (not guard or command_post):
-            var uniform:=-1
-            if trip.route>0: uniform=trip.lineup[queue_index]
-            elif guard: uniform=15+guard_slot
-            elif stage%9==4 and queue_index<MUSTER.size(): uniform=MUSTER[queue_index]
+            var uniform:int=trip.lineup[queue_index]
             spawn(kind,1 if queue_index%2==(stage%2) else -1,uniform,true)
             queue_index+=1
             # Pairs enter from opposite wings. Leave a short break before the next pair.

@@ -422,7 +422,7 @@ func overlay_action(i:int) -> void:
                 release_inputs()
         Model.Mode.SUPPLY:
             if i<0 or i>=3: return
-            if m.trip.map_index>=0: knockout.clear()
+            if m.trip.map_index>=0: knockout.forget(m.arena)
             else: knockout.archive(self,m.arena)
             winter.clear()
             m.take_upgrade(i)
@@ -445,7 +445,7 @@ func overlay_action(i:int) -> void:
             elif i==4:
                 music_muted=not music_muted
                 save_settings()
-            elif i==5: winter.open(self,m.trip.route if m.trip.route>0 else 1)
+            elif i==5: winter.open(self,m.trip.route)
             elif i==6:
                 effects=(effects+1)%3
                 for floor_fx in [patrol_floor,post_floor]:
@@ -649,6 +649,7 @@ func game_world() -> void:
                 if m.arena==3: p.y=407-p.y
                 var tint:Color=Color("#ffb149") if m.arena==3 else Color("#b9efff")
                 draw_circle(p,1.6,tint)
+    winter.encounter_overlays(self)
     if m.command_post:
         draw_rect(Rect2(0,0,960,425),Color(.07,.015,.035,.24))
         for px in [114,846]:
@@ -907,12 +908,14 @@ func hud() -> void:
         box(Rect2(211,100,538,64),Color("#13272bf4"),Color("#829083"))
         var instruction=["Hold CUT for a combo. JUMP or DASH through danger.","Hold DUCK to slip under flares or cut low.","Jump the captain’s ground wave, then close in."][m.stage%3]
         if m.trip.route>0: instruction=Trip.ROUTES[m.trip.route]+"   ·   Watch the cues above equipped patrols."
-        elif m.stage%9==4: instruction="Full patrol. Both leaders and all 15 scout uniforms."
-        elif m.boss_profile>=0: instruction="Defeat the patrol to challenge %s."%Boss.CARDS[m.boss_profile][Boss.NAME]
+        elif m.arena==Model.Endless.FROSTFALL: instruction="Full patrol. Both leaders and all 15 scout uniforms."
+        elif m.boss_profile==Trip.CHERUB: instruction="Clear the patrol, then race the clock for six seals."
+        elif m.boss_profile>=0: instruction="Defeat the patrol to challenge %s."%Model.Endless.boss_name(m.boss_profile)
+        elif m.stage>=3 or m.trip.offset>0: instruction="Endless watch   ·   54 maps   ·   No round limit"
         words(219,127,"ROUND %d   /   %s"%[m.stage+1,m.stage_title(m.stage).to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
         words(219,151,instruction,16,PAPER,false,522,HORIZONTAL_ALIGNMENT_CENTER)
     else:
-        words(27,114,"CLEARED   %d / %d"%[m.stage_kills,m.wave.size()],15,PAPER,true)
+        words(27,114,"CLEARED   %d / %d"%[m.stage_kills+int(m.trip.raid_done),m.wave.size()],15,PAPER,true)
     if swap_hint>0:
         box(Rect2(291,164,378,40),Color("#10262bef"),AMBER)
         words(291,190,"Unlock more gear at the armory",18,PAPER,true,378,HORIZONTAL_ALIGNMENT_CENTER)
@@ -967,7 +970,9 @@ func field_guide() -> void:
             var top:=r.position.y
             box(r,Color("#152f36"),Color("#4d6b69"))
             draw_rect(Rect2(r.position,Vector2(171,3)),tone)
-            Faceoff.center(self,center_x,top+23,165,"ROUND %02d"%((slot+1)*3),13,tone)
+            var position:int=slot*3+2
+            var first:int=posmod(position-(m.trip.offset if m.trip.route==0 else 0),Model.Endless.ORDER.size())+1
+            Faceoff.center(self,center_x,top+23,165,"WATCH %02d"%first,13,tone)
             var base:=Vector2(center_x,top+133)
             draw_line(base+Vector2(-48,2),base+Vector2(48,2),Color("#0c2328"),4)
             patrol_actor(id,[1,0,7][slot%3],base,1 if slot%5<3 else -1,Model.SCALE[id]*.84)
@@ -1028,7 +1033,10 @@ func overlay() -> void:
         button(CAMP,"Return to camp",overlay_choice==2)
         button(GUIDE,"Patrol field guide",overlay_choice==3)
         button(MUSIC,"Music off" if music_muted else "Music on",overlay_choice==4)
-        words(100,517,"Blackthorn March",15,TEAL,false,760,HORIZONTAL_ALIGNMENT_CENTER)
+        var footer:String="Blackthorn March"
+        if m.trip.route==0:
+            footer="Endless watch   ·   Map %d of %d   ·   Next up  %s"%[m.stage%Model.Endless.ORDER.size()+1,Model.Endless.ORDER.size(),m.stage_title(m.stage+1)]
+        words(100,517,footer,15,TEAL,false,760,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(40,266,"%06d"%m.score,40,AMBER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
         words(40,305,"%d scouts cleared     ·     +%d coins     ·     Best %06d"%[m.kills,m.earned,best],19,TEAL,false,880,HORIZONTAL_ALIGNMENT_CENTER)

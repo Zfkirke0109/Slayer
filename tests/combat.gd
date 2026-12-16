@@ -309,8 +309,8 @@ func _initialize() -> void:
     var infinite=M.new()
     for number in range(160):
         infinite.start_stage(number)
-        check(infinite.arena==number%9 and not infinite.wave.is_empty(),"arena rotation")
-        check((infinite.wave.back()==3)==(number%3==2),"captain schedule")
+        check(infinite.arena==M.Endless.arena(number%54) and not infinite.wave.is_empty(),"arena rotation")
+        check((infinite.wave.back()==3)==(infinite.boss_profile>=0),"boss schedule")
         infinite.queue_index=infinite.wave.size()
         ticks(infinite,100)
         var options=infinite.upgrade_choices()
@@ -319,7 +319,7 @@ func _initialize() -> void:
         infinite.take_upgrade(number%3)
         check(infinite.stage==number+1 and infinite.mode==M.Mode.PLAY,"endless transition")
     infinite.start_stage(999999)
-    check(infinite.wave.size()<=23 and infinite.arena==999999%9,"millionth round bounded")
+    check(infinite.wave.size()<=23 and infinite.arena==M.Endless.arena(999999%54),"millionth round bounded")
     var alien=M.new()
     alien.bag.coins=9000
     alien.bag.purchase(10)
@@ -346,7 +346,7 @@ func _initialize() -> void:
     check(ram_target.hp==15,"ram dash deals damage once")
     var seen:Dictionary={}
     var cycle:Array=[]
-    for number in range(60):
+    for number in range(108):
         var patrol=M.new()
         patrol.start_stage(number)
         var mixed:Dictionary={}
@@ -363,16 +363,27 @@ func _initialize() -> void:
                 patrol.evade()
                 ticks(patrol,24)
                 check(patrol.intro_left>0 and patrol.stage_time==before_intro and patrol.hp==at_hp and patrol.slash<=0,"cinematic freezes combat")
-                if number<30: patrol.end_intro()
+                if number<54: patrol.end_intro()
                 else: ticks(patrol,211)
-                check(patrol.intro_left==0 and patrol.enemies.size()==1,"one boss after skip or timeout")
+                if patrol.boss_profile==M.Trip.CHERUB:
+                    check(patrol.enemies.is_empty() and patrol.trip.clock>0,"clock after skip or timeout")
+                    for px in patrol.trip.seals:
+                        patrol.x=px
+                        ticks(patrol,1)
+                    check(patrol.trip.raid_done and patrol.trip.clock<0,"complete objective")
+                    seen[patrol.boss_profile]=true
+                    count+=1
+                else:
+                    check(patrol.intro_left==0 and patrol.enemies.size()==1,"one boss after skip or timeout")
             for scout in patrol.enemies:
                 if scout.hp<=0: continue
                 count+=1
                 seen[scout.profile]=true
                 if scout.kind==3:
-                    cycle.append(scout.profile)
-                    check(scout.profile==M.Captains.profile(number),"boss schedule")
+                    check(scout.profile==patrol.boss_profile,"boss schedule")
+                    if scout.profile<25:
+                        cycle.append(scout.profile)
+                        check(scout.profile==M.Captains.profile(number%54),"original captain schedule")
                 elif not patrol.command_post:
                     mixed[scout.profile]=true
                 if patrol.command_post:
@@ -383,11 +394,11 @@ func _initialize() -> void:
             patrol.step(1.0/60,0)
             patrol.events.clear()
         check(count==patrol.wave.size() and patrol.mode==M.Mode.SHOP,"every roster reaches armory")
-        check(clips==(1 if number%3==2 else 0),"one face-off on each third round")
-        if number%9==4:
+        check(clips==int(patrol.boss_profile>=0),"one face-off per boss")
+        if number%54==4:
             for member in 17: check(mixed.has(member),"full roster muster")
         check(patrol.command_post==(patrol.boss_profile in M.Captains.LEADERS),"post only in adult encounters")
-    check(seen.size()==25 and seen.size()==M.RANK_NAMES.size(),"all models occur in live waves")
+    check(seen.size()==149 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
     check(cycle==M.Captains.ORDER+M.Captains.ORDER,"two rotations of ten unique bosses")
     check(M.Captains.CARDS.size()==10 and cycle.slice(0,10).filter(func(id):return id in M.Captains.LEADERS).size()==3,"three adult and seven scout bosses")
     for id in M.Captains.ORDER:

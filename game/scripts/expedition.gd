@@ -1,13 +1,14 @@
 extends RefCounted
 ## Optional chapters. Simulation owns all timers, the renderer only reads them.
 const D=preload("res://scripts/havoc_data.gd")
+const Endless=preload("res://scripts/endless.gd")
 const ROUTES=["Endless watch","Christmas","Hanukkah","New Year","Holiday Mix","Slayer’s Keep","Blackthorn patrol"]
 const MILESTONES=[6,12,21,30]
 const KEEP_AT=35
 const CHERUB=66
-const FIRST=25
-const KEEP=67
-const SCOUTS=133
+const FIRST=Endless.FIRST_HOLIDAY
+const KEEP=Endless.FIRST_KEEP
+const SCOUTS=Endless.FIRST_BLACKTHORN
 var route:=0
 var offset:=0
 var map_index:=-1
@@ -50,6 +51,7 @@ static func maps(r:int) -> Array:
     return []
 
 static func location(r:int,number:int,start:int) -> int:
+    if r==0: return Endless.expansion(Endless.position(number,start))
     var list:=maps(r)
     if list.is_empty(): return -1
     if r==5: return 15+number%30
@@ -77,8 +79,11 @@ func reset(m) -> void:
     var n:int=m.stage
     map_index=location(route,n,offset)
     arrival=3.2 if route==5 and n%5==0 else 0.0
-    if route==0: return
+    if route==0:
+        Endless.prepare(m)
+        return
     m.boss_profile=-1
+    m.boss_index=-1
     lineup.clear()
     var count:=6+mini(8,n/3)
     if route==5:
@@ -87,7 +92,7 @@ func reset(m) -> void:
         for i in count-3:
             lineup.append(first-(i*3+n)%(mini(9,n*2)+1) if i%4 else first+1)
         if n>=5: lineup[3]=KEEP+(n*7)%(n/5*10)
-        if n%5==4: m.boss_profile=127+n/5
+        if n%5==4: m.boss_profile=Endless.FIRST_WING_BOSS+n/5
     elif route==6:
         for i in count+2: lineup.append(SCOUTS+(i*5+n*3)%16)
     else:

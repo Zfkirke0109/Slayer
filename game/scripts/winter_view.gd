@@ -1,5 +1,6 @@
 extends RefCounted
 const T=preload("res://scripts/expedition.gd")
+const Endless=T.Endless
 const Gear=preload("res://scripts/foe_gear.gd")
 const D=T.D
 const F=preload("res://scripts/faceoff.gd")
@@ -116,6 +117,10 @@ func world(h) -> void:
         var y:=fposmod(j*87+t*34,395)
         h.draw_rect(Rect2(x,395-y if id in [23,30,31,32,33,34] else y,4,3),Color(hue,.65))
     h.draw_rect(Rect2(0,222,960,180),Color(BG,.29))
+func encounter_overlays(h) -> void:
+    var m=h.m
+    var trip=m.trip
+    var t:float=0.0 if h.reduced else m.stage_time
     if trip.dark>0: h.draw_rect(Rect2(0,0,960,400),Color(BG,.47*minf(1,trip.dark*3)))
     for p in trip.ledges():
         var y:float=402-p[2]
@@ -314,6 +319,8 @@ func change(h,dir:int) -> void:
         if leaf<0 or leaf>=pages():
             section=posmod(section+dir,LIST.size())
             leaf=0 if dir>0 else pages()-1
+    elif route==0:
+        pick=posmod(pick+dir,Endless.ORDER.size())
     elif route==5:
         replay=posmod(replay+dir,mini(30,h.inventory.keep_record+1))
     elif route==6: replay=posmod(replay+dir,mini(30,int(h.inventory.records.get("6",0))+1))
@@ -345,6 +352,8 @@ func tap(h,p:Vector2) -> void:
     elif START.has_point(p): start(h)
     elif PREV.has_point(p): change(h,-1)
     elif NEXT.has_point(p): change(h,1)
+    elif route==0 and Rect2(345,97,570,235).has_point(p):
+        change(h,1)
     elif route in [1,2,3,4] and Rect2(347,357,570,69).has_point(p):
         replay=posmod(replay+1,mini(30,int(h.inventory.records.get(str(route),0))+1))
     else:
@@ -395,7 +404,7 @@ func guide(h) -> void:
         var status:="Available"
         if section in range(3,9):
             var req:int=(section-3)*5+mini(4,slot/2)
-            if h.inventory.endless_record<T.KEEP_AT or req>h.inventory.keep_record: status="Locked   /   Keep %02d"%(req+1)
+            if h.inventory.endless_record<T.KEEP_AT or req>h.inventory.keep_record: status="Watch open   /   Keep %02d locked"%(req+1)
         elif section<3 and slot>=10:status="Round %02d"%T.MILESTONES[slot-10]
         h.words(x+145,y+145,status,14,TEAL,true)
     h.button(Rect2(25,466,173,54),"‹   Previous")
@@ -415,21 +424,30 @@ func menu(h) -> void:
     var idx:=T.location(route,replay,pick)
     var clip:=Rect2(345,97,570,235)
     if idx>=0: landscape(h,idx,clip)
-    else: h.draw_texture_rect(h.GROUNDS[replay%9],clip,false)
+    else:
+        var ground:int=Endless.arena(pick) if route==0 else replay%9
+        h.draw_texture_rect(h.GROUNDS[ground],clip,false)
     h.draw_rect(Rect2(345,258,570,74),Color("#0c2028ed"))
     var title:String=D.LEVELS[idx].name if idx>=0 else ("16 new scouts" if route==6 else "The Hollow Bell")
+    if route==0: title=Endless.title(pick,h.Model.NAMES)
     h.words(362,287,title,22,W,true)
-    h.words(362,315,T.ROUTES[route].to_upper()+"    /    "+("ENDLESS" if route==0 else "ROUND %02d OF 30"%(replay+1)),15,TEAL,true)
+    h.words(362,315,T.ROUTES[route].to_upper()+"    /    "+("ALL MAPS    /    UNLIMITED ROUNDS" if route==0 else "ROUND %02d OF 30"%(replay+1)),15,TEAL,true)
     var locked:bool=route==5 and h.inventory.endless_record<T.KEEP_AT
     var note:="New run   ·   Keeps your coins and equipment"
-    if locked: note="Clear 35 endless rounds   ·   Best %d / 35"%h.inventory.endless_record
+    if route==0:
+        var opponent:=Endless.boss(pick)
+        note="Choose any starting map   ·   54 maps in rotation"
+        if opponent>=0: note="First encounter   ·   "+Endless.boss_name(opponent)
+    elif locked: note="Clear 35 endless rounds   ·   Best %d / 35"%h.inventory.endless_record
     elif route==5: note=D.LEVELS[idx].wing+"   /   Cleared %d of 30"%h.inventory.keep_record
     elif route==6: note="Cubs, Boy Scouts, adult leaders and Eagles"
     elif route>0: note="Tap to change round   ·   %02d    /    Bosses 6, 12, 21, 30"%(replay+1)
     h.box(Rect2(345,350,570,64),CARD,EDGE)
     F.center(h,630,389,557,note,18,TEAL)
-    if route>0:
-        h.button(PREV,"‹")
-        h.button(NEXT,"›")
-        F.center(h,471,484,101,("%02d / %02d"%[pick+1,options.size()] if route<=4 else "R %02d"%(replay+1)),17,W)
-    h.button(START,"Keep locked" if locked else ("Start new run" if replay==0 else "Start round %d"%(replay+1)),not locked)
+    h.button(PREV,"‹")
+    h.button(NEXT,"›")
+    var count:=Endless.ORDER.size() if route==0 else options.size()
+    F.center(h,471,484,101,("%02d / %02d"%[pick+1,count] if route<=4 else "R %02d"%(replay+1)),17,W)
+    var action:="Start new run" if replay==0 else "Start round %d"%(replay+1)
+    if route==0: action="Begin watch"
+    h.button(START,"Keep locked" if locked else action,not locked)
