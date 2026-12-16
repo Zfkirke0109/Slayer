@@ -10,7 +10,7 @@ const AMBER=Color("#ffb56b")
 const TEAL=Color("#a2c9bc")
 const INK=Color("#102328")
 const TRY_RECT=Rect2(610,181,308,111)
-const SPAN=[72,49,72,110,70,90,82,94,77,87,77,77,80,70,82,105,82,85,90,82]
+const SPAN=[72,49,72,110,70,90,82,94,77,87,77,77,80,70,82,105,82,85,90,82,105,96,111,81,96,108,98,105,76,101,106,108,105]
 var elapsed:=0.0
 var period:=.4
 var swinging:=false
@@ -93,7 +93,8 @@ func practice(host,slot:int) -> void:
     elif key=="mower":
         angle=0
     host.actor(0,1 if arc>.6 else 0,hero_x,host.Model.GROUND-ground,1,.83)
-    paint_item(host,slot,hand,angle,zoom,length)
+    if slot==6 or slot>=20: host.winter.special(host,slot,hand,1,zoom,t,swinging,true)
+    else: paint_item(host,slot,hand,angle,zoom,length)
     if glow>0:
         for ray in 8:
             var v:=Vector2.RIGHT.rotated(TAU*ray/8+.25)
@@ -129,6 +130,7 @@ func paint(host) -> void:
         var r:Rect2=host.card_rect(slot)
         var owned:bool=inventory.owned.has(item.key)
         var status:String="Equipped" if inventory.equipped==i else ("Owned" if owned else "%d coins"%item.price)
+        if inventory.locked(i): status="Keep %02d"%item.unlock
         host.box(r,Color("#304b48") if selected==i else Color("#182f34"),AMBER if selected==i else Color("#405c60"))
         if selected==i: host.draw_rect(Rect2(r.position,Vector2(4,r.size.y)),AMBER)
         var zoom:=minf(.80,78.0/(SPAN[i]+12))
@@ -136,13 +138,13 @@ func paint(host) -> void:
         if i==5: offset.y=53
         if i==6: offset.y=16
         paint_item(host,i,r.position+offset,0 if i in [6,12] else -.28,zoom)
-        host.words(r.position.x+103,r.position.y+33,title_for(i),17,PAPER,true,159)
+        host.words(r.position.x+103,r.position.y+33,title_for(i),14 if i==32 else 17,PAPER,true,159)
         host.words(r.position.x+103,r.position.y+56,status,15,TEAL if owned else AMBER,true,159)
     var gear:Dictionary=Armory.ITEMS[selected]
     var mine:bool=inventory.owned.has(gear.key)
     var using:bool=inventory.equipped==selected
     var affordable:bool=inventory.coins>=gear.price
-    host.words(609,130,title_for(selected),26,PAPER,true)
+    host.words(609,130,title_for(selected),23 if selected==32 else 26,PAPER,true)
     host.words(610,152,PERKS.get(gear.key,gear.perk),15,TEAL)
     if ORIGINALS.has(gear.key):
         var prefix:String="Alien silicone ovipositor" if gear.key=="comet" else "Silicone"
@@ -159,8 +161,9 @@ func paint(host) -> void:
     if using: caption="Equipped"
     elif mine: caption="Equip"
     elif not affordable: caption="Need %d more coins"%(gear.price-inventory.coins)
-    var enabled:bool=not using and (mine or affordable)
+    if inventory.locked(selected): caption="Clear Keep %02d"%gear.unlock
+    var enabled:bool=not using and not inventory.locked(selected) and (mine or affordable)
     host.box(host.BUY,AMBER if enabled else Color("#254144"),PAPER if host.overlay_choice==host.BUY_ACTION else Color("#69827c"))
     host.words(611,391,caption,19,INK if enabled else TEAL,true,306,HORIZONTAL_ALIGNMENT_CENTER)
-    host.button(host.CONTINUE,"Supply chest  ›" if model.shop_return==host.Model.Mode.SUPPLY else "Back to results",host.overlay_choice==host.CONTINUE_ACTION)
+    host.button(host.CONTINUE,("Campaign complete  ›" if model.trip.route>0 and model.stage==29 else "Supply chest  ›") if model.shop_return==host.Model.Mode.SUPPLY else "Back to results",host.overlay_choice==host.CONTINUE_ACTION)
     if host.save_error: host.words(32,533,"Could not save progress on this device.",15,AMBER)

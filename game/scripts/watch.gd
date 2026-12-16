@@ -1,5 +1,12 @@
 extends Node2D
 const Model = preload("res://scripts/watch_model.gd")
+const Winter=preload("res://scripts/winter_view.gd")
+const Trip=Model.Trip
+var winter=Winter.new()
+var effects:=2
+var reduced:=false
+var bells:=AudioStreamPlayer.new()
+var engine:=AudioStreamPlayer.new()
 const GROUNDS = [preload("res://art/ground0.png"), preload("res://art/ground1.png"), preload("res://art/ground2.png"),
     preload("res://art/ground3.png"), preload("res://art/ground4.png"), preload("res://art/ground5.png"),
     preload("res://art/ground6.png"), preload("res://art/ground7.png"), preload("res://art/ground8.png")]
@@ -26,7 +33,8 @@ const CONTINUE = Rect2(610,433,308,62)
 const OPEN_SHOP = Rect2(355,445,250,55)
 const PATROL = preload("res://art/patrol.png")
 const CAST = preload("res://art/cast.png")
-const SOUNDS = {"splat":preload("res://audio/splat.wav"),"hatch":preload("res://audio/hatch.wav"),
+const SOUNDS = {"whirr":preload("res://audio/whirr.wav"),"brake":preload("res://audio/brake.wav"),
+    "ring":preload("res://audio/ring.wav"),"whip":preload("res://audio/whip.wav"),"splat":preload("res://audio/splat.wav"),"hatch":preload("res://audio/hatch.wav"),
     "coin":preload("res://audio/coin.wav"),"mower":preload("res://audio/mower.wav"),
     "smash":preload("res://audio/smash.wav"),"saber":preload("res://audio/saber.wav"),
     "cut":preload("res://audio/cut.wav"),"hit":preload("res://audio/hit.wav"),
@@ -99,6 +107,13 @@ func _ready() -> void:
         muted=bool(settings.get_value("watch","muted",false))
         # Respect the old single mute switch until a separate choice is saved.
         music_muted=bool(settings.get_value("watch","music_muted",muted))
+        effects=clampi(int(settings.get_value("watch","effects",2)),0,2)
+        reduced=bool(settings.get_value("watch","reduced",false))
+    bells.stream=SOUNDS.ring
+    bells.volume_db=-23
+    add_child(bells)
+    engine.volume_db=-12
+    add_child(engine)
     music.stream=preload("res://audio/blackthorn.ogg")
     music.volume_db=BATTLE_DB
     add_child(music)
@@ -119,8 +134,12 @@ func _ready() -> void:
     adapter_line=adapter if adapter!="" else vendor
     print("Slayer renderer: ",driver," | ",vendor," | ",adapter)
     reset_watch()
+    if "campaigns" in OS.get_cmdline_user_args(): winter.open(self,1)
 
-func reset_watch() -> void:
+func reset_watch(route:=0,number:=0,offset:=0) -> void:
+    winter.clear()
+    engine.stop()
+    bells.stop()
     m=Model.new()
     m.bag=inventory
     pickups.clear()
@@ -128,7 +147,9 @@ func reset_watch() -> void:
     patrol_floor.clear()
     post_floor.clear()
     knockout=patrol_floor
-    m.start_stage(0)
+    if not m.to_chapter(route,number,offset): m.start_stage(0)
+    patrol_floor.intensity=effects
+    post_floor.intensity=effects
     hitstop=0.0
     shake=0.0
     dust.clear()
@@ -139,6 +160,8 @@ func save_settings() -> void:
     settings.set_value("watch","best",best)
     settings.set_value("watch","muted",muted)
     settings.set_value("watch","music_muted",music_muted)
+    settings.set_value("watch","effects",effects)
+    settings.set_value("watch","reduced",reduced)
     inventory.write_to(settings)
     var status=settings.save(save_path+".tmp")
     if status==OK:
@@ -152,7 +175,13 @@ func commit_best() -> void:
 
 # A dedicated player keeps the loop phase across hits, map changes and retries.
 func sync_music(dt:float) -> void:
-    var hold:bool=music_muted or m.mode in [Model.Mode.PAUSE,Model.Mode.GUIDE]
+    var hold:bool=music_muted or m.mode in [Model.Mode.PAUSE,Model.Mode.GUIDE,Model.Mode.ROUTES]
+    bells.stream_paused=hold or m.mode!=Model.Mode.PLAY
+    if muted or m.mode!=Model.Mode.PLAY or m.blocked() or inventory.equipped not in [6,20]:
+        engine.stop()
+    elif m.motor<=0 and engine.playing:
+        engine.stop()
+        cue("brake")
     if music.stream_paused!=hold: music.stream_paused=hold
     if hold: return
     var level:=BATTLE_DB if m.mode==Model.Mode.PLAY else CAMP_DB
@@ -160,7 +189,18 @@ func sync_music(dt:float) -> void:
         music.volume_db=move_toward(music.volume_db,level,dt*21.0)
 
 func cue(name:String) -> void:
+    if name=="pulse": name="hit"
+    if name=="cut" and inventory.equipped in [6,20]:
+        if muted: return
+        if not engine.playing:
+            engine.stream=SOUNDS.mower if inventory.equipped==6 else SOUNDS.whirr
+            engine.pitch_scale=.96 if inventory.equipped==6 else 1.26
+            engine.play()
+        return
+    var pitch:=1.0
     if name=="cut":
+        pitch=.85+inventory.equipped*.013
+        if inventory.equipped>20: name="whip"
         match inventory.item().key:
             "mower": name="mower"
             "comet","claw","prism": name="hatch"
@@ -170,11 +210,12 @@ func cue(name:String) -> void:
     var player=players[sound_slot]
     sound_slot=(sound_slot+1)%players.size()
     player.stream=SOUNDS[name]
-    player.pitch_scale=rng.randf_range(.94,1.06) if name in ["cut","hit","jump"] else 1.0
+    player.pitch_scale=rng.randf_range(.94,1.06) if name in ["cut","hit","jump"] else pitch
     player.play()
 
 func sparks(px:float, h:float, count:int, color:Color) -> void:
-    for i in range(count):
+    if effects==0: return
+    for i in range(count if effects==2 else maxi(1,count/3)):
         if dust.size()>100: dust.pop_front()
         dust.append({"p":Vector2(px,Model.GROUND-h),"v":Vector2(rng.randf_range(-108,108),
             rng.randf_range(-148,5)),"life":rng.randf_range(.20,.55),"color":color})
@@ -182,7 +223,10 @@ func sparks(px:float, h:float, count:int, color:Color) -> void:
 func consume_events() -> void:
     for e in m.events:
         var name:String=e[0]
-        if name=="post":
+        if name=="resolved":
+            pickups.append({"p":Vector2(m.x,293),"amount":100,"life":.87})
+            save_settings()
+        elif name=="post":
             patrol_floor.archive(self,m.arena)
             knockout=post_floor
             pickups.clear()
@@ -190,15 +234,15 @@ func consume_events() -> void:
             swap_hint=0
             release_inputs()
             cue("chime")
-        elif name=="clash": cue("saber")
+        elif name=="clash": cue("ring" if m.boss_profile>=25 else "saber")
         elif name=="faceoff" or name=="duel":
             release_inputs()
             swap_hint=0
             cue("warning" if name=="faceoff" else "smash")
         elif name=="down":
             cue("coin")
-            knockout.burst(e[1],e[4],e[5],Model.SCALE[e[4]],e[6],e[7],e[8],rng)
-            cue("splat")
+            var variant:int=(e[9]+e[10]+e[4])%3
+            winter.react(self,e,variant)
             # Stack nearby payouts above the spray when one attack clears a group.
             var pos:=Vector2(clampf(e[1]-17,27,880),Model.GROUND-e[2]-28)
             for coin in pickups:
@@ -221,8 +265,15 @@ func consume_events() -> void:
         else:
             cue(name)
             if name=="hit":
-                hitstop=.036
-                sparks(e[1],e[2],7,AMBER)
+                hitstop=.018 if e[5] in [6,20] else .036
+                var variation:int=(e[5]+e[6]+e[3])%3
+                knockout.impact(Vector2(e[1],402-e[2]),e[3],e[4],variation,rng)
+                var color:Color=winter.palette[(e[5]+variation)%6]
+                match Trip.material(e[3]):
+                    "wood": color=Color("#e69941")
+                    "metal": color=TEAL
+                    "spirit": color=Winter.VIOLET
+                sparks(e[1],e[2],5+4*variation,color)
                 shake=.08
             elif name=="hurt":
                 sparks(e[1],e[2],10,Color("#fb9161"))
@@ -231,13 +282,14 @@ func consume_events() -> void:
     m.events.clear()
 
 func _physics_process(dt:float) -> void:
-    if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE]: local_time+=dt
+    if m.mode!=Model.Mode.PAUSE: local_time+=dt
     fps_time+=dt
     if fps_time>.55:
         fps_time=0.0
         fps_sample=Engine.get_frames_per_second()
     if m.mode==Model.Mode.SHOP: shop_view.tick(self,dt)
     if m.mode==Model.Mode.PLAY:
+        winter.tick(self,dt)
         var left=held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
         var right=held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
         var axis=float(int(right)-int(left))
@@ -258,11 +310,13 @@ func _physics_process(dt:float) -> void:
         if m.mode!=Model.Mode.PLAY:
             release_inputs()
             overlay_choice=0
-            if m.mode==Model.Mode.SHOP: focus_shop()
+            if m.mode==Model.Mode.SHOP:
+                focus_shop()
+                save_settings()
             commit_best()
-    if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE]:
+    if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE,Model.Mode.ROUTES]:
         knockout.tick(dt)
-        if knockout.moving==0 and knockout.drops.is_empty() and not knockout.pieces.is_empty():
+        if knockout.moving==0 and knockout.drops.is_empty() and (not knockout.pieces.is_empty() or not knockout.splashes.is_empty()):
             knockout.archive(self,m.arena)
         shake=maxf(0,shake-dt)
         for coin in pickups:
@@ -301,6 +355,7 @@ func _notification(what:int) -> void:
             toggle_pause()
     elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
         if m.mode==Model.Mode.PLAY or m.mode==Model.Mode.PAUSE: toggle_pause()
+        elif m.mode==Model.Mode.ROUTES: winter.key(self,KEY_ESCAPE)
         elif m.mode==Model.Mode.GUIDE: overlay_action(0)
         elif m.mode==Model.Mode.SHOP: overlay_action(CONTINUE_ACTION)
         else: return_to_camp()
@@ -332,6 +387,7 @@ func focus_shop() -> void:
     release_inputs()
 
 func choose_card(slot:int) -> void:
+    if slot<0 or slot>=Armory.PAGES[page].size(): return
     var item:int=Armory.PAGES[page][slot]
     if item!=selection: shop_view.reset()
     selection=item
@@ -360,11 +416,15 @@ func overlay_action(i:int) -> void:
             elif i==CONTINUE_ACTION:
                 shop_view.reset()
                 m.leave_shop()
+                if m.mode==Model.Mode.SUPPLY and m.trip.route>0 and m.stage==29:
+                    winter.open(self,m.trip.route)
                 overlay_choice=0
                 release_inputs()
         Model.Mode.SUPPLY:
             if i<0 or i>=3: return
-            knockout.archive(self,m.arena)
+            if m.trip.map_index>=0: knockout.clear()
+            else: knockout.archive(self,m.arena)
+            winter.clear()
             m.take_upgrade(i)
             knockout=patrol_floor
             pickups.clear()
@@ -385,6 +445,18 @@ func overlay_action(i:int) -> void:
             elif i==4:
                 music_muted=not music_muted
                 save_settings()
+            elif i==5: winter.open(self,m.trip.route if m.trip.route>0 else 1)
+            elif i==6:
+                effects=(effects+1)%3
+                for floor_fx in [patrol_floor,post_floor]:
+                    floor_fx.clear()
+                    floor_fx.intensity=effects
+                dust.clear()
+                winter.reactions.clear()
+                save_settings()
+            elif i==7:
+                reduced=not reduced
+                save_settings()
         Model.Mode.GUIDE:
             if i==1:
                 boss_page=not boss_page
@@ -394,7 +466,7 @@ func overlay_action(i:int) -> void:
             overlay_choice=0
         Model.Mode.LOST:
             if i==0: return_to_camp()
-            elif i==1: reset_watch()
+            elif i==1: reset_watch(m.trip.route,m.stage if m.trip.route>0 else 0,m.trip.offset)
             elif i==2:
                 m.shop()
                 focus_shop()
@@ -406,7 +478,8 @@ func overlay_tap(p:Vector2) -> void:
             for i in PAGE_SIZE: choices.append(card_rect(i))
             choices.append_array([BUY,CONTINUE,PREVIOUS_PAGE,NEXT_PAGE,ShopView.TRY_RECT])
         Model.Mode.SUPPLY: choices=SUPPLIES
-        Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE,MUSIC]
+        Model.Mode.ROUTES: winter.tap(self,p)
+        Model.Mode.PAUSE: choices=[RESUME,SOUND,CAMP,GUIDE,MUSIC,Winter.CHAPTER,Winter.FX,Winter.MOTION]
         Model.Mode.GUIDE: choices=[BACK,FLIP]
         Model.Mode.LOST: choices=[RETURN,AGAIN,OPEN_SHOP]
     for i in choices.size():
@@ -422,6 +495,10 @@ func pointer(id:int,p:Vector2,pressed:bool) -> void:
         return
     if m.mode!=Model.Mode.PLAY:
         overlay_tap(p)
+        return
+    if m.trip.arrival>0:
+        m.trip.arrival=0
+        release_inputs()
         return
     if m.intro_left>0:
         m.end_intro()
@@ -443,15 +520,18 @@ func shop_key(key:int) -> void:
     elif key in [KEY_ENTER,KEY_SPACE]:
         overlay_action(BUY_ACTION if overlay_choice<PAGE_SIZE else overlay_choice)
     elif key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D,KEY_UP,KEY_W,KEY_DOWN,KEY_S,KEY_TAB]:
+        var size:int=Armory.PAGES[page].size()
         var i:=overlay_choice
-        if key==KEY_TAB: i=(i+1)%(CONTINUE_ACTION+1)
+        if key==KEY_TAB:
+            i=(i+1)%(CONTINUE_ACTION+1)
+            if i==size: i=BUY_ACTION
         elif i>=PAGE_SIZE:
             if key in [KEY_LEFT,KEY_A]: i=Armory.PAGES[page].find(selection)
             else: i=CONTINUE_ACTION if i==BUY_ACTION else BUY_ACTION
-        elif key in [KEY_LEFT,KEY_A]: i=posmod(i-1,PAGE_SIZE)
-        elif key in [KEY_RIGHT,KEY_D]: i=BUY_ACTION if i%2 else i+1
-        elif key in [KEY_UP,KEY_W]: i=posmod(i-2,PAGE_SIZE)
-        else: i=CONTINUE_ACTION if i>=PAGE_SIZE-2 else i+2
+        elif key in [KEY_LEFT,KEY_A]: i=posmod(i-1,size)
+        elif key in [KEY_RIGHT,KEY_D]: i=BUY_ACTION if i%2 or i+1>=size else i+1
+        elif key in [KEY_UP,KEY_W]: i=posmod(i-2,size)
+        else: i=CONTINUE_ACTION if i>=size-2 else i+2
         if i<PAGE_SIZE: choose_card(i)
         else: overlay_choice=i
 
@@ -465,7 +545,9 @@ func _input(e:InputEvent) -> void:
         pointer(-1,e.position,e.pressed)
     elif e is InputEventKey and e.pressed and not e.echo:
         var key=e.keycode
-        if m.mode==Model.Mode.SHOP:
+        if m.mode==Model.Mode.ROUTES: winter.key(self,key)
+        elif m.mode==Model.Mode.PLAY and m.trip.arrival>0: m.trip.arrival=0
+        elif m.mode==Model.Mode.SHOP:
             shop_key(key)
         elif m.mode==Model.Mode.GUIDE:
             if key in [KEY_LEFT,KEY_RIGHT,KEY_TAB,KEY_E,KEY_Q]: overlay_action(1)
@@ -489,11 +571,14 @@ func _input(e:InputEvent) -> void:
         else:
             if key in [KEY_1,KEY_2,KEY_3]: overlay_action(key-KEY_1)
             elif key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
-                var count=5 if m.mode==Model.Mode.PAUSE else 3
+                var count=8 if m.mode==Model.Mode.PAUSE else 3
                 overlay_choice=posmod(overlay_choice+(-1 if key in [KEY_LEFT,KEY_A] else 1),count)
             elif key in [KEY_ENTER,KEY_SPACE]: overlay_action(overlay_choice)
     elif e is InputEventJoypadButton and e.pressed:
-        if m.mode==Model.Mode.SHOP:
+        if m.mode==Model.Mode.ROUTES:
+            winter.key(self,{JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_X:KEY_G,JOY_BUTTON_Y:KEY_R}.get(e.button_index,0))
+        elif m.mode==Model.Mode.PLAY and m.trip.arrival>0: m.trip.arrival=0
+        elif m.mode==Model.Mode.SHOP:
             var keys={JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_UP:KEY_UP,
                 JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
                 JOY_BUTTON_X:KEY_T,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,
@@ -511,7 +596,7 @@ func _input(e:InputEvent) -> void:
             elif e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_Y]: act("swap")
             elif e.button_index in [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER]: act("dash")
         else:
-            var count=5 if m.mode==Model.Mode.PAUSE else 3
+            var count=8 if m.mode==Model.Mode.PAUSE else 3
             if e.button_index==JOY_BUTTON_DPAD_LEFT: overlay_choice=posmod(overlay_choice-1,count)
             elif e.button_index==JOY_BUTTON_DPAD_RIGHT: overlay_choice=(overlay_choice+1)%count
             elif e.button_index==JOY_BUTTON_A: overlay_action(overlay_choice)
@@ -530,17 +615,20 @@ func button(r:Rect2,txt:String,selected:bool=false) -> void:
 func actor(row:int,frame:int,px:float,h:float,face:int,scale_factor:float,flash:float=0) -> void:
     var base=Vector2(px,Model.GROUND-h)
     draw_set_transform(base,0,Vector2(face,1)*scale_factor)
-    var tint=Color(1.65,1.55,1.25) if flash>0 else Color.WHITE
+    var tint=Color(1.65,1.55,1.25) if flash>0 and not reduced else Color.WHITE
     draw_texture_rect_region(CAST,Rect2(-64,-122,128,128),Rect2(256*posmod(frame,8),256*row,256,256),tint)
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
-func patrol_actor(profile:int,frame:int,base:Vector2,face:int,scale_factor:float,flash:=0.0) -> void:
-    draw_set_transform(base,0,Vector2(face,1)*scale_factor)
-    var tint=Color(1.65,1.55,1.25) if flash>0 else Color.WHITE
+func patrol_actor(profile:int,frame:int,base:Vector2,face:int,scale_factor:float,flash:=0.0,fade:=Color.WHITE,angle:=0.0) -> void:
+    if profile>=25:
+        winter.actor(self,profile,frame,base,face,scale_factor,Color(1.55,1.45,1.1) if flash>0 and not reduced else fade,angle)
+        return
+    draw_set_transform(base,angle,Vector2(face,1)*scale_factor)
+    var tint=Color(1.65,1.55,1.25) if flash>0 and not reduced else Color.WHITE
     var split:=floori(PATROL.get_height()/192.0)
     var sheet:=COMMAND if profile>=split else PATROL
     var row:=profile-split if profile>=split else profile
-    draw_texture_rect_region(sheet,Rect2(-64,-122,128,128),Rect2(192*frame,192*row,192,192),tint)
+    draw_texture_rect_region(sheet,Rect2(-64,-122,128,128),Rect2(192*frame,192*row,192,192),tint*fade)
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func shadow_at(px:float,rad:float) -> void:
@@ -549,16 +637,18 @@ func shadow_at(px:float,rad:float) -> void:
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func game_world() -> void:
-    draw_texture_rect(GROUNDS[m.arena],Rect2(0,0,960,540),false)
-    for i in 12:
-        var p=Vector2(fposmod(i*89+local_time*(4+i%3),954),255+sin(i*2.7+local_time*.65)*74)
-        draw_circle(p,1.2,Color(1,.83,.47,.37+.16*sin(i+local_time)))
-    if m.arena in [3,4,7]:
-        for i in 42:
-            var p=Vector2(fposmod(i*169+sin(local_time+i)*17,960),fposmod(i*97+local_time*46,408))
-            if m.arena==3: p.y=407-p.y
-            var tint:Color=Color("#ffb149") if m.arena==3 else Color("#b9efff")
-            draw_circle(p,1.6,tint)
+    if m.trip.map_index>=0: winter.world(self)
+    else:
+        draw_texture_rect(GROUNDS[m.arena],Rect2(0,0,960,540),false)
+        for i in 12:
+            var p=Vector2(fposmod(i*89+local_time*(4+i%3),954),255+sin(i*2.7+local_time*.65)*74)
+            draw_circle(p,1.2,Color(1,.83,.47,.37+.16*sin(i+local_time)))
+        if m.arena in [3,4,7]:
+            for i in 42:
+                var p=Vector2(fposmod(i*169+sin(local_time+i)*17,960),fposmod(i*97+local_time*46,408))
+                if m.arena==3: p.y=407-p.y
+                var tint:Color=Color("#ffb149") if m.arena==3 else Color("#b9efff")
+                draw_circle(p,1.6,tint)
     if m.command_post:
         draw_rect(Rect2(0,0,960,425),Color(.07,.015,.035,.24))
         for px in [114,846]:
@@ -569,10 +659,11 @@ func game_world() -> void:
             draw_arc(Vector2(px,139),14,0,TAU,22,hue,2)
             draw_line(Vector2(px,121),Vector2(px,157),hue,4)
     knockout.paint(self,m.arena)
+    winter.paint_reactions(self)
     shadow_at(m.x,26)
     for e in m.enemies:
         shadow_at(e.x,40 if e.kind==3 else 20)
-        var sz:float=Model.SCALE[e.profile]
+        var sz:float=Model.SCALE[e.profile] if e.profile<25 else Trip.size(e.profile)
         if e.state=="tell":
             var pulse=.6+.35*sin(local_time*19)
             var top=Vector2(e.x,Model.GROUND-e.h-(111*sz))
@@ -585,7 +676,16 @@ func game_world() -> void:
             frame=8+clampi(int((1-e.timer/m.windup(e.kind))*6),0,5)
         elif e.state=="recover":
             frame=14 if e.timer>.28 else 15
-        patrol_actor(e.profile,frame,Vector2(e.x,Model.GROUND-e.h),e.face,sz,e.flash)
+        if e.profile==52: frame=int(m.stage_time*7)%16
+        var p:=Vector2(e.x,Model.GROUND-e.h)
+        if e.decoy>0: patrol_actor(e.profile,frame,Vector2(960-p.x,p.y),-e.face,sz,0,Color(1,1,1,.48))
+        if e.ward: draw_arc(p-Vector2(0,42),51,0,TAU,18,TEAL,3)
+        var tilt:float=-e.face*e.flash*1.4 if not reduced else 0
+        patrol_actor(e.profile,frame,p,e.face,sz,e.flash,Color.WHITE,tilt)
+        winter.enemy_gear(self,e)
+        if e.state=="tell" and e.profile>=25 and e.kind!=3 and not e.gear_turn:
+            var cue_text:String=Trip.entry(e.profile).attack
+            Faceoff.center(self,clampf(e.x,90,870),p.y-124,179,cue_text,14,PAPER)
         if e.chill>0:
             draw_arc(Vector2(e.x,Model.GROUND-46),34,-2.8,1.2,17,Color("#8af3ff"),2,true)
     var hero_frame=int(m.walk_phase) if absf(m.walk_input)>.05 else 0
@@ -595,6 +695,12 @@ func game_world() -> void:
         held_gear()
         if m.shield>0:
             draw_arc(Vector2(m.x,Model.GROUND-m.height-47),54,0,TAU,44,Color("#9cdbea99"),2,true)
+    for b in m.bolts:
+        var p:=Vector2(b.x,402-b.h)
+        var c:Color=winter.palette[b.slot%6] if b.slot!=32 else (AMBER if b.h>35 else Winter.VIOLET)
+        draw_line(p,p-Vector2(signf(b.v)*35,0),c,6)
+        if b.slot==27: winter.gear(self,27,p-Vector2(32,0),0,.4,1,int(local_time*20))
+        else: draw_circle(p,6,PAPER)
     for egg in m.eggs:
         var center=Vector2(egg.x,Model.GROUND-egg.h)
         draw_set_transform(center,local_time*4,Vector2.ONE)
@@ -614,9 +720,12 @@ func game_world() -> void:
             draw_circle(p,2,PAPER)
     for part in dust:
         draw_line(part.p,part.p-part.v*.035,part.color,2)
-    if shake>.10: draw_rect(Rect2(0,0,960,540),Color(.83,.42,.18,.045))
+    if shake>.10 and not reduced and effects>0: draw_rect(Rect2(0,0,960,540),Color(.83,.42,.18,.045))
 
 func paint_gear(index:int,anchor:Vector2,angle:float,zoom:float,face:int=1,length_scale:float=1.0) -> void:
+    if index==6 or index>=20:
+        winter.gear(self,index,anchor,angle,zoom,face,0)
+        return
     draw_set_transform(anchor,angle*face,Vector2(face*length_scale,1)*zoom)
     draw_texture_rect_region(GEAR,Rect2(-16,-34,144,88),Rect2(0,176*index,288,176))
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
@@ -639,6 +748,13 @@ func held_gear() -> void:
     var angle:float=-.76
     var size:=1.0
     var extension:=1.0
+    if m.switch_time>.16 and m.old_item>=0 and not active:
+        paint_gear(m.old_item,hand,.75*(.28-m.switch_time)/.12,clampf((m.switch_time-.16)/.12,.1,1),m.facing)
+        return
+    if inventory.equipped==6 or inventory.equipped>=20:
+        if inventory.equipped==6 and m.ducking: hand=Vector2(m.x+15*m.facing,Model.GROUND-m.height-47)
+        winter.special(self,inventory.equipped,hand,m.facing,1.0,progress,active)
+        return
     if cabinet_active():
         var sweep:float=progress if m.combo_step!=2 else 1.0-progress
         if key=="comet":
@@ -690,16 +806,6 @@ func held_gear() -> void:
     elif key=="hook":
         angle=-.08
         extension=.55+.8*m.stretch()
-    elif key=="mower":
-        angle=0
-        if m.ducking:
-            # The wheels stay level while the knight crouches at the side of the deck.
-            hand=Vector2(m.x-9*m.facing,Model.GROUND-50)
-        if active:
-            hand.y+=sin(local_time*80)*1.6
-            for i in 5:
-                var x:float=hand.x+m.facing*(30+fposmod(local_time*135+i*11,54))
-                draw_line(Vector2(x,hand.y+45),Vector2(x+m.facing*6,hand.y+41),AMBER,1.7)
     elif key=="pike":
         angle=-.07
         size=.79+.24*sin(progress*PI) if active else .79
@@ -751,7 +857,7 @@ func hud() -> void:
     box(Rect2(20,15,277,73),Color("#13272bee"),Color("#526d69"))
     words(33,39,"ROUND %d" % (m.stage+1),15,TEAL,true)
     words(163,39,"PACE +%d%%"%floori(m.tempo*100+.0001),14,AMBER,true,120,HORIZONTAL_ALIGNMENT_RIGHT)
-    words(33,69,Model.NAMES[m.arena],23,PAPER,true)
+    words(33,69,m.stage_title(m.stage),17 if m.stage_title(m.stage).length()>19 else 22,PAPER,true)
     box(Rect2(314,15,189,73),Color("#13272bee"),Color("#526d69"))
     words(327,40,"VITALITY    %d / %d" % [m.hp,m.max_hp],15,PAPER,true)
     draw_rect(Rect2(327,53,161,14),Color("#395054"))
@@ -777,7 +883,15 @@ func hud() -> void:
     var boss=null
     for e in m.enemies:
         if e.kind==3:boss=e
-    if boss:
+    if boss and boss.profile>=25:
+        var a:=Trip.entry(boss.profile)
+        box(Rect2(255,96,450,55),Winter.BG,AMBER)
+        words(265,118,a.name,16,PAPER,true,285)
+        var hint:String=Trip.hint(boss) if boss.state=="tell" else "PHASE %d"%(Trip.phase(boss)+1)
+        words(553,118,hint,15,AMBER,true,141,HORIZONTAL_ALIGNMENT_RIGHT)
+        draw_rect(Rect2(265,131,430,7),Winter.EDGE)
+        draw_rect(Rect2(265,131,430.0*boss.hp/boss.max_hp,7),TEAL)
+    elif boss:
         box(Rect2(313,96,335,44),Color("#17282de8"),Color("#a58162"))
         var card:Array=Boss.CARDS[boss.profile]
         var hue:=Color(card[Boss.COLOR])
@@ -792,9 +906,10 @@ func hud() -> void:
     if m.stage_time<3.4 and not boss and not m.command_post:
         box(Rect2(211,100,538,64),Color("#13272bf4"),Color("#829083"))
         var instruction=["Hold CUT for a combo. JUMP or DASH through danger.","Hold DUCK to slip under flares or cut low.","Jump the captain’s ground wave, then close in."][m.stage%3]
-        if m.stage%9==4: instruction="Full patrol. Both leaders and all 15 scout uniforms."
+        if m.trip.route>0: instruction=Trip.ROUTES[m.trip.route]+"   ·   Watch the cues above equipped patrols."
+        elif m.stage%9==4: instruction="Full patrol. Both leaders and all 15 scout uniforms."
         elif m.boss_profile>=0: instruction="Defeat the patrol to challenge %s."%Boss.CARDS[m.boss_profile][Boss.NAME]
-        words(219,127,"ROUND %d   /   %s"%[m.stage+1,Model.NAMES[m.arena].to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
+        words(219,127,"ROUND %d   /   %s"%[m.stage+1,m.stage_title(m.stage).to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
         words(219,151,instruction,16,PAPER,false,522,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(27,114,"CLEARED   %d / %d"%[m.stage_kills,m.wave.size()],15,PAPER,true)
@@ -891,7 +1006,7 @@ func overlay() -> void:
     if m.mode==Model.Mode.SUPPLY:
         var next:int=m.stage+1
         var pct:int=floori(Model.pace_bonus(next)*100+.0001)
-        var coming:String="Next   ·   %s    /    Patrol pace +%d%%"%[Model.NAMES[next%Model.NAMES.size()],pct]
+        var coming:String="Next   ·   %s    /    Patrol pace +%d%%"%[m.stage_title(next),pct]
         words(50,421,coming,19,AMBER,true,860,HORIZONTAL_ALIGNMENT_CENTER)
         var choices=m.upgrade_choices()
         for i in 3:
@@ -905,6 +1020,9 @@ func overlay() -> void:
         var gpu=adapter_line.left(95)
         words(32,286,gpu,16,PAPER,false,896,HORIZONTAL_ALIGNMENT_CENTER)
         words(32,315,"%d FPS   ·   Best %06d"%[fps_sample,best],17,TEAL,false,896,HORIZONTAL_ALIGNMENT_CENTER)
+        button(Winter.CHAPTER,"Campaigns",overlay_choice==5)
+        button(Winter.FX,"FX  ·  "+["Off","Low","Full"][effects],overlay_choice==6)
+        button(Winter.MOTION,"Motion  ·  "+("Low" if reduced else "Full"),overlay_choice==7)
         button(RESUME,"Resume",overlay_choice==0)
         button(SOUND,"Effects off" if muted else "Effects on",overlay_choice==1)
         button(CAMP,"Return to camp",overlay_choice==2)
@@ -927,7 +1045,12 @@ func _draw() -> void:
     if m.mode==Model.Mode.GUIDE:
         field_guide()
         return
-    if m.intro_left>0:
+    if m.mode==Model.Mode.ROUTES:
+        winter.menu(self)
+        return
+    if m.trip.arrival>0 or (m.intro_left>0 and m.boss_profile>=25):
+        winter.intro(self)
+    elif m.intro_left>0:
         Faceoff.paint(self)
     else:
         game_world()
@@ -956,6 +1079,8 @@ func _exit_tree() -> void:
     stop_audio()
 
 func stop_audio() -> void:
+    engine.stop()
+    bells.stop()
     music.stop()
     music.stream=null
     for voice in players:

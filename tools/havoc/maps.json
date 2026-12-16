@@ -1,0 +1,171 @@
+{
+  "status": "proposed",
+  "count": 15,
+  "maps": [
+    {
+      "id": "xmas_01",
+      "season": "Christmas",
+      "name": "Snowbound Campground",
+      "visual": "Open snowy campsite, pine trees, tents, decorated lodge and distant mountains.",
+      "layout": "Broad flat clearing, two shallow snowbanks and a short raised porch.",
+      "environment": "Soft snowfall, warm lanterns, drifting snow; ice only on clearly marked patches.",
+      "assets": "Wooden signposts, tents, evergreen garlands, snow footprints.",
+      "placement": "Introductory map; easy navigation.",
+      "diagram": "____/¯¯\\________/¯\\____"
+    },
+    {
+      "id": "xmas_02",
+      "season": "Christmas",
+      "name": "Santa’s Workshop",
+      "visual": "Warm timber workshop with toy shelves, gears, wrapping tables and frosted windows.",
+      "layout": "Wide workshop floor with two raised loading platforms and central toy display.",
+      "environment": "Slow decorative conveyor belts; optional moving platforms with obvious boundaries.",
+      "assets": "Clockwork toys, gift boxes, wrapping paper, brass machinery.",
+      "placement": "Santa Claus showcase; clear center space for the sleigh arrival cutscene.",
+      "diagram": "____[==]________[==]____"
+    },
+    {
+      "id": "xmas_03",
+      "season": "Christmas",
+      "name": "Frozen Pine Hollow",
+      "visual": "Midnight evergreen valley with a frozen creek and snow-covered footbridge.",
+      "layout": "Two solid banks connected by a broad level bridge; gentle ramps.",
+      "environment": "Localized low-friction ice; accessibility toggle substitutes normal footing.",
+      "assets": "Pine silhouettes, icicles, blue moonlight, snow-covered trail signs.",
+      "placement": "Mid-season traversal variation.",
+      "diagram": "____/¯¯¯¯¯¯¯¯¯¯¯¯\\____"
+    },
+    {
+      "id": "xmas_04",
+      "season": "Christmas",
+      "name": "Krampus Ridge",
+      "visual": "Rocky mountain campsite under a red winter moon, with bells and abandoned decorations.",
+      "layout": "Symmetrical broad plateau framed by elevated overlooks.",
+      "environment": "Wind and swinging decorative bells; no hidden drops.",
+      "assets": "Weathered wooden arches, twisted pine branches, crimson lanterns.",
+      "placement": "Krampus Guide visual showcase; large central stage.",
+      "diagram": "/¯\\________________/¯\\"
+    },
+    {
+      "id": "hanukkah_01",
+      "season": "Hanukkah",
+      "name": "Festival of Lights Plaza",
+      "visual": "Winter plaza with blue-white bunting, warm lamps, benches and a starry sky.",
+      "layout": "Open flat plaza with a shallow central fountain backdrop and optional steps at edges.",
+      "environment": "Lanterns illuminate in a decorative sequence; no damage or collision on sacred decor.",
+      "assets": "Festival lanterns, window lights, gift tables and geometric mosaics.",
+      "placement": "Accessible introduction to the festival collection.",
+      "diagram": "___/¯\\__________/¯\\___"
+    },
+    {
+      "id": "hanukkah_02",
+      "season": "Hanukkah",
+      "name": "Clockwork Dreidel Pavilion",
+      "visual": "Blue-gold toy exhibition inside a circular timber pavilion.",
+      "layout": "Broad level demonstration stage with a recessed decorative backdrop and two low platforms.",
+      "environment": "Animated mechanical gears and rotating toy displays; safe marked platform movement.",
+      "assets": "Giant glowing dreidel, brass gears, blue mosaic floor.",
+      "placement": "Giant Dreidel construct showcase; Abraham and Moses reliefs remain intact and decorative.",
+      "diagram": "____[=]__________[=]____"
+    },
+    {
+      "id": "hanukkah_03",
+      "season": "Hanukkah",
+      "name": "Golden Gelt Market",
+      "visual": "Cozy festival toy market with striped awnings, chocolate coin displays and snowy rooftops.",
+      "layout": "Flat walkway interrupted by optional low display platforms; ample clear width.",
+      "environment": "Decorative golden sparkles, opening stall shutters, gently fluttering fabric.",
+      "assets": "Market stalls, wrapped sweets, blue banners and warm windows.",
+      "placement": "Mid-season variety and collectible exploration.",
+      "diagram": "___[=]____[=]____[=]___"
+    },
+    {
+      "id": "hanukkah_04",
+      "season": "Hanukkah",
+      "name": "Eight Lights Garden",
+      "visual": "Quiet winter garden around a festival of light installation; deep blue twilight.",
+      "layout": "Balanced level courtyard with raised decorative terraces in the background.",
+      "environment": "Eight sequential light cues; reduced-flash mode uses steady crossfades.",
+      "assets": "Glowing garden lamps, snowy hedges, ornamental stone and reflected light.",
+      "placement": "Finale backdrop for light constructs; cultural objects remain scenery.",
+      "diagram": "/¯\\________________/¯\\"
+    },
+    {
+      "id": "ny_01",
+      "season": "New Year’s",
+      "name": "Midnight Campgrounds",
+      "visual": "Original-style forest camp dressed with black-gold banners, a countdown tower and streamers.",
+      "layout": "Wide central clearing with low symmetrical wooden decks.",
+      "environment": "Countdown signs and non-colliding confetti; reduced-motion setting.",
+      "assets": "Tents, metallic ribbons, balloons, campfire backdrop.",
+      "placement": "Opening New Year event location.",
+      "diagram": "___[=]____________[=]___"
+    },
+    {
+      "id": "ny_02",
+      "season": "New Year’s",
+      "name": "Clocktower Crossing",
+      "visual": "Fantasy clocktower square with bronze machinery, rooftops and a moonlit clock face.",
+      "layout": "Flat lower level with two reachable raised platforms; no blind drops.",
+      "environment": "Clearly marked timed moving platforms; clocks provide readable visual cues.",
+      "assets": "Gears, pendulums, Roman numerals, lanterns and starry sky.",
+      "placement": "Master of Midnight visual showcase.",
+      "diagram": "____[==]________[==]____"
+    },
+    {
+      "id": "ny_03",
+      "season": "New Year’s",
+      "name": "Fireworks Overlook",
+      "visual": "Hilltop campsite looking out over a fireworks-lit valley.",
+      "layout": "Wide gently stepped ridge with enclosed edges and central viewing deck.",
+      "environment": "Background fireworks only; adjustable flash intensity and screen shake.",
+      "assets": "Firework silhouettes, telescopes, picnic tables, banners.",
+      "placement": "Lady Firefall visual showcase; layered parallax.",
+      "diagram": "__/¯¯\\________/¯¯\\__"
+    },
+    {
+      "id": "ny_04",
+      "season": "New Year’s",
+      "name": "Camp New Year Parade",
+      "visual": "Decorated parade route with brass clockwork floats and a large midnight arch.",
+      "layout": "Broad continuous path with optional shallow ramps.",
+      "environment": "Slow decorative clockwork floats in the background; countdown transitions.",
+      "assets": "2027 sign as a dynamic year field, hourglass ornaments, clocks and confetti.",
+      "placement": "Baby New Year — The Fallen Cherub timed clock-seal challenge showcase (noncombat).",
+      "diagram": "____/¯\\________/¯\\____"
+    },
+    {
+      "id": "mix_01",
+      "season": "Holiday Mix",
+      "name": "Three Festivals Lodge",
+      "visual": "Mountain lodge with three themed decorative wings and shared evergreen courtyard.",
+      "layout": "One broad courtyard with optional connected side platforms.",
+      "environment": "Smooth lighting theme changes between sections; no surprise geometry swaps.",
+      "assets": "Winter garlands, festival lights, midnight clocks and timber lodge facade.",
+      "placement": "Mixed-event hub and neutral map selection preview.",
+      "diagram": "___[=]____[=]____[=]___"
+    },
+    {
+      "id": "mix_02",
+      "season": "Holiday Mix",
+      "name": "Aurora Trail",
+      "visual": "Snowy forest trail beneath multicolored aurora, crossing timber bridges and scenic clearings.",
+      "layout": "Continuous ground with gentle height changes and a wide bridge.",
+      "environment": "Slow ambient color cycle and mild snowfall; fixed collision across themes.",
+      "assets": "Pine trees, trail markers, glowing snow, distant mountains.",
+      "placement": "Mixed-event scenic traversal map.",
+      "diagram": "___/¯¯\\____/¯¯\\_______"
+    },
+    {
+      "id": "mix_03",
+      "season": "Holiday Mix",
+      "name": "Grand Winter Fair",
+      "visual": "Expansive festive fairground with toy pavilion, illuminated garden and countdown stage.",
+      "layout": "Large open symmetrical plaza with side platforms and no forced pits.",
+      "environment": "Timed decorative light shows and optional rotating toy platforms; stable floor.",
+      "assets": "Three seasonal scenic zones, flags, lanterns and fireworks backdrop.",
+      "placement": "Mixed-event finale and all-season exhibition.",
+      "diagram": "____[==]__________[==]____"
+    }
+  ]
+}

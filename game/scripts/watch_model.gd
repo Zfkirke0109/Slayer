@@ -1,8 +1,41 @@
 extends RefCounted
 ## Fixed-step combat. Heights measure distance above the walkable ground.
-enum Mode { PLAY, PAUSE, SUPPLY, LOST, SHOP, GUIDE }
+enum Mode { PLAY, PAUSE, SUPPLY, LOST, SHOP, GUIDE, ROUTES }
 const Armory = preload("res://scripts/armory.gd")
 const Captains=preload("res://scripts/captains.gd")
+const Trip=preload("res://scripts/expedition.gd")
+const Gear=preload("res://scripts/foe_gear.gd")
+var trip=Trip.new()
+var bolts:Array=[]
+var footing:=0.0
+var switch_time:=0.0
+var old_item:=-1
+var motor:=0.0
+var swing_age:=1.0
+
+func stage_title(number:int) -> String:
+    return trip.title(number) if trip.map_index>=0 else NAMES[number%NAMES.size()]
+
+func blocked() -> bool:
+    return intro_left>0 or trip.arrival>0 or finish_delay>=0
+
+func grounded() -> bool:
+    return height<=footing+.1 and vy<=0
+
+func to_chapter(route:int,number:int,first_map:int=0) -> bool:
+    if route<0 or route>=Trip.ROUTES.size() or number<0 or number>=30: return false
+    if route==5 and bag.endless_record<Trip.KEEP_AT: return false
+    if number>int(bag.records.get(str(route),0)) or (route==0 and number>0): return false
+    trip.route=route
+    trip.offset=first_map
+    if route==5 or number>0:
+        max_hp=9+number/4
+        hp=max_hp
+        power=1+number/5
+        shield_capacity=number/10
+    start_stage(number)
+    return true
+
 const WINDUP = [.54, .72, .85, .92]
 var bag = Armory.new()
 var round_coins := 0
@@ -180,6 +213,13 @@ func start_stage(number: int) -> void:
     pending_slot = -1
     arena = stage%NAMES.size()
     wave = make_wave(stage)
+    trip.reset(self)
+    bolts.clear()
+    footing=0
+    motor=0
+    swing_age=1
+    switch_time=0
+    old_item=-1
     finish_delay = -1.0
     shield = shield_capacity
     eggs.clear()
@@ -210,21 +250,35 @@ func start_stage(number: int) -> void:
 func emit_cue(kind: String, px: float, elevation: float=42.0) -> void:
     events.append([kind, px, elevation])
 
-func spawn(kind: int, side: int, uniform:int=-1) -> Dictionary:
+func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
     var options:Array=ROSTER[kind]
     var slot:int=(int(stage/3.0) if kind==3 else stage+rank_counts[kind])%options.size()
     var profile:int=uniform if uniform>=0 else options[slot]
+    if not Trip.valid(profile): return {}
     rank_counts[kind]+=1
     var toughness:int=HEALTH[kind]+int(stage/4.0)*(3 if kind==3 else 1)
     var foe = {"id":next_id, "beat":0, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
         "h":0.0, "hp":toughness, "max_hp":toughness, "chill":0.0, "face":side,
         "phase":float(next_id)*1.7, "state":"chase", "timer":0.0, "flash":0.0, "stun":0.0}
+    foe.gear=Gear.pick(trip.route,stage,queue_index,kind,profile) if armed else -1
+    foe.gear_turn=foe.gear>=0
+    foe.haste=0.0
+    foe.ward=0
+    foe.decoy=0.0
+    foe.minion=false
+    if foe.gear>=0:
+        foe.hp+=1+mini(3,stage/12)
+        foe.max_hp=foe.hp
     next_id += 1
     enemies.append(foe)
     return foe
 
 func clear_exchange() -> void:
     shots.clear()
+    bolts.clear()
+    trip.zones.clear()
+    motor=0
+    footing=0
     eggs.clear()
     hit_ids.clear()
     dash_hits.clear()
@@ -257,19 +311,23 @@ func end_intro() -> void:
     invuln=maxf(.65,invuln)
     slash_cd=0
     dash_cd=0
+    if boss_profile==Trip.CHERUB:
+        trip.elapsed=0
+        trip.start_clock(self)
+        return
     var captain:=spawn(3,-1,boss_profile)
     captain.x=678
     emit_cue("duel",x)
 
 func jump() -> void:
-    if mode==Mode.PLAY and intro_left<=0 and finish_delay<0 and height<=0.01:
+    if mode==Mode.PLAY and not blocked() and grounded():
         ducking=false
         vy = 534.0
-        height = 0.1
+        height = footing+0.1
         emit_cue("jump",x,3)
 
 func evade() -> void:
-    if mode!=Mode.PLAY or intro_left>0 or finish_delay>=0 or dash_cd>0.0: return
+    if mode!=Mode.PLAY or blocked() or dash_cd>0.0: return
     dash_hits.clear()
     ducking=false
     dash = 0.19
@@ -278,11 +336,11 @@ func evade() -> void:
     emit_cue("dash",x,14)
 
 func crouch(held:bool) -> void:
-    ducking=held and intro_left<=0 and mode==Mode.PLAY and height==0 and dash<=0 and finish_delay<0
+    ducking=held and not blocked() and mode==Mode.PLAY and grounded() and dash<=0 and finish_delay<0
 
 # A swap never changes an already active hitbox or cancels its recovery.
 func select_owned(slot:int) -> bool:
-    if mode!=Mode.PLAY or intro_left>0 or finish_delay>=0 or slot<0 or slot>=Armory.ITEMS.size(): return false
+    if mode!=Mode.PLAY or blocked() or slot<0 or slot>=Armory.ITEMS.size(): return false
     if not bag.owned.has(Armory.ITEMS[slot].key): return false
     pending_slot=slot
     if slash<=0 and dash<=0: commit_swap()
@@ -299,23 +357,30 @@ func commit_swap() -> void:
     var slot:int=pending_slot
     pending_slot=-1
     if slot<0 or slot==bag.equipped: return
+    old_item=bag.equipped
+    switch_time=.28
+    motor=0
+    swing_age=1
     bag.equipped=slot
     emit_cue("switch",x)
 
 func attack() -> void:
-    if mode!=Mode.PLAY or intro_left>0 or finish_delay>=0 or slash_cd>0.0: return
+    if mode!=Mode.PLAY or blocked() or slash_cd>0.0: return
+    if trip.clock>=0: return
     if pending_slot>=0 and dash<=0: commit_swap()
+    swing_age=0
+    if bag.equipped in [6,20]: motor=.26
     if absf(walk_input)<0.15:
         var closest:float = bag.item().reach + 26.0
         for foe in enemies:
             var distance: float=absf(foe.x-x)
-            if foe.hp>0 and distance<closest:
+            if Trip.valid(foe.profile) and foe.hp>0 and distance<closest:
                 facing=1 if foe.x>=x else -1
                 closest=distance
     combo_step=(combo_step%3)+1 if chain_time>0.0 else 1
     chain_time=0.82
     egg_launched=false
-    slash_cd=bag.item().delay*interval_factor*(1.44 if combo_step==3 and bag.item().key!="mower" else 1.0)
+    slash_cd=bag.item().delay*interval_factor*(1.44 if combo_step==3 and bag.equipped not in [6,20] else 1.0)
     swing_time=minf(slash_cd*.92,.41)
     slash=swing_time
     hit_ids.clear()
@@ -330,24 +395,35 @@ func strike() -> void:
     var reach:float=gear.reach+(26 if finish else 0)
     var rear:float=reach if gear.key in ["scythe","sun"] or (gear.key=="hammer" and finish) else 17.0
     if gear.key=="storm" and finish: reach=265.0
+    var slot:int=bag.equipped
+    if slot in [24,26,30,31]: rear=reach
+    if slot in [25,27,29,32]:
+        if not egg_launched:
+            egg_launched=true
+            var paths:Array={25:[-80,0,80],27:[0],29:[-24,24],32:[0]}[slot]
+            for offset in paths:
+                bolts.append({"x":x,"h":height+(13 if slot==32 and combo_step==2 else 44),
+                    "v":facing*(360 if slot==27 else 458),"vy":offset,"age":0.0,"slot":slot,
+                    "hits":{},"amount":power+gear.bonus+(finisher_bonus if finish else 0)})
+        return
     if gear.key in ["claw","comet"]:
         reach=68.0+(gear.reach-68.0)*stretch()
         if finish and stretch()>.94 and not egg_launched:
             egg_launched=true
             eggs.append({"x":clampf(x+facing*reach,18,942),"h":height+52.0,
                 "vy":120.0,"v":facing*88.0,"wide":gear.key=="comet"})
-    if gear.key in ["saber","parasol"]:
+    if gear.key in ["saber","parasol","castle_weapon_03"]:
         for shot in shots:
             if shot.delay>0: continue
             var distance:float=(shot.x-x)*facing
-            var can_block:bool=shot.kind==0 or gear.key=="parasol"
+            var can_block:bool=shot.kind==0 or slot in [16,23]
             if can_block and distance>=-12 and distance<=reach and absf(shot.h-height-40)<55:
                 shot.age=8.0
                 emit_cue("parry",shot.x,shot.h)
         shots=shots.filter(func(shot): return shot.age<6.0)
     for foe in enemies:
         var along: float=(foe.x-x)*facing
-        if foe.hp<=0 or hit_ids.has(foe.id) or along< -rear or along>reach: continue
+        if not Trip.valid(foe.profile) or foe.hp<=0 or hit_ids.has(foe.id) or along< -rear or along>reach: continue
         if absf(height+35.0-(foe.h+(56.0 if foe.kind==3 else 29.0)))>66.0: continue
         hit_ids[foe.id]=true
         var amount:int=power+gear.bonus+(finisher_bonus if finish else 0)
@@ -357,7 +433,8 @@ func strike() -> void:
             var shove:=30.0 if finish else 15.0
             match gear.key:
                 "axe": shove+=26.0
-                "mower": shove=3.0
+                "mower","chainsaw": shove=3.0
+                "castle_weapon_01","castle_weapon_03","castle_weapon_11": shove+=31.0
                 "claw": shove=-minf(47.0,maxf(0,absf(along)-35.0))
                 "spring":
                     if finish: shove+=69.0
@@ -370,20 +447,26 @@ func strike() -> void:
         elif gear.key in ["hammer","ram","spring"] or height>10: motion="slam"
         elif finish or gear.key in ["storm","star"]: motion="burst"
         elif combo_step==2: motion="lift"
+        if slot in [21,31]: motion="slam"
+        if slot in [24,26,28,30]: motion="burst"
         deal_hit(foe,amount,motion)
         if gear.key=="fang" and finish and foe.hp<=0: hp=mini(max_hp,hp+1)
 
 func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
-    if foe.hp<=0: return
+    if not Trip.valid(foe.profile) or foe.hp<=0 or trip.clock>=0: return
+    if foe.ward>0:
+        foe.ward=0
+        emit_cue("parry",foe.x,45)
+        return
     foe.hp-=amount
     foe.flash=.13
     combo=combo+1 if combo_time>0 else 1
     combo_time=1.65
     score+=5*mini(combo,8)
-    emit_cue("hit",foe.x,foe.h+33)
+    events.append(["hit",foe.x,foe.h+33,foe.profile,facing,bag.equipped,combo])
     if foe.hp>0: return
     kills+=1
-    stage_kills+=1
+    if not foe.minion: stage_kills+=1
     if lifesteal and kills%5==0: hp=mini(max_hp,hp+1)
     score+=[45,62,70,400][foe.kind]
     var reward:int=bag.bounty(3 if foe.profile in [8,9] else foe.kind)
@@ -391,9 +474,20 @@ func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
     round_coins+=reward
     earned+=reward
     var direction:int=1 if foe.x>x else (-1 if foe.x<x else facing)
-    events.append(["down",foe.x,foe.h+58,reward,foe.profile,foe.face,direction,motion,foe.h])
+    events.append(["down",foe.x,foe.h+58,reward,foe.profile,foe.face,direction,motion,foe.h,bag.equipped,combo])
 
 func advance_specials(dt:float) -> void:
+    for b in bolts:
+        b.age+=dt
+        if b.slot==27 and b.age>=.46: b.v=signf(x-b.x)*410
+        b.x+=b.v*dt
+        b.h+=b.vy*dt
+        for foe in enemies:
+            if not Trip.valid(foe.profile) or b.hits.has(foe.id): continue
+            if absf(b.x-foe.x)<28 and absf(b.h-foe.h-38)<56:
+                b.hits[foe.id]=true
+                deal_hit(foe,b.amount,"burst")
+    bolts=bolts.filter(func(b):return b.age<(.95 if b.slot==27 else .64))
     if dash>0 and bag.item().key=="ram":
         for foe in enemies:
             if absf(foe.x-x)<49 and height<75 and not dash_hits.has(foe.id):
@@ -435,6 +529,13 @@ func launch(px:float, h:float, speed:float, kind:int, delay:float=0.0) -> void:
     shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0,"delay":delay})
 
 func release_attack(e:Dictionary) -> void:
+    if e.gear_turn:
+        Gear.release(self,e)
+        return
+    e.gear_turn=e.gear>=0
+    if e.profile>=Trip.FIRST:
+        trip.release(self,e)
+        return
     match int(e.kind):
         2:
             var speed:int={5:252,13:296,14:184}.get(e.profile,208)
@@ -454,6 +555,10 @@ func release_attack(e:Dictionary) -> void:
     e.timer=recovery/(1.0+.36*tempo)
 
 func advance_foe(e:Dictionary, dt:float) -> void:
+    if e.haste>0:
+        e.haste-=dt
+        dt*=1.24
+    e.decoy=maxf(0,e.decoy-dt)
     e.flash=maxf(0,e.flash-dt)
     if e.chill>0:
         e.chill=maxf(0,e.chill-dt)
@@ -467,6 +572,8 @@ func advance_foe(e:Dictionary, dt:float) -> void:
         e.timer-=dt
         if VAULT.has(e.profile) and e.state=="tell":
             e.h=VAULT[e.profile]*sin(PI*clampf(1.0-e.timer/windup(0),0,1))
+        if e.profile>=Trip.FIRST and e.state=="tell" and Trip.entry(e.profile).move in ["leap","dive","pounce","flutter","bounce"]:
+            e.h=62*sin(PI*clampf(1-e.timer/windup(e.kind),0,1))
         if e.timer<=0:
             if e.state=="tell": release_attack(e)
             else: e.state="chase"
@@ -474,12 +581,14 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     var gap:float=x-e.x
     e.face=1 if gap>=0 else -1
     var target:float=[42.0,57.0,212.0,155.0][e.kind]
-    if e.kind==3 and Captains.signal_for(e)=="DUCK": target=238.0
+    if e.gear_turn: target=194.0
+    elif e.profile>=Trip.FIRST: target=[70,55,216,142][e.kind]
+    elif e.kind==3 and Captains.signal_for(e)=="DUCK": target=238.0
     if VAULT.has(e.profile): target=46.0+RUSH[e.profile]
     elif e.profile==12: target=90.0
     elif e.profile==13: target=256.0
     if absf(gap)>target or e.x<8 or e.x>952:
-        e.x+=e.face*SPEED[e.kind]*GAIT[e.profile]*dt*(1.0+tempo)
+        e.x+=e.face*SPEED[e.kind]*(GAIT[e.profile] if e.profile<Trip.FIRST else .91+.07*(e.profile%7))*dt*(1.0+tempo)
     else:
         e.state="tell"
         e.timer=windup(e.kind)
@@ -506,6 +615,9 @@ func take_upgrade(choice:int) -> void:
 
 func step(dt:float, move:float) -> void:
     if mode!=Mode.PLAY: return
+    if trip.arrival>0:
+        trip.arrival=maxf(0,trip.arrival-dt)
+        return
     if intro_left>0:
         if intro_left<=dt: end_intro()
         else:
@@ -514,11 +626,18 @@ func step(dt:float, move:float) -> void:
         return
     if finish_delay>=0:
         finish_delay-=dt
+        trip.departure=maxf(0,trip.departure-dt)
         if finish_delay<=0:
+            bag.complete(trip.route,stage+1)
             mode=Mode.SUPPLY
             shop()
             emit_cue("chime",x)
         return
+    trip.tick(self,dt)
+    if mode!=Mode.PLAY: return
+    motor=maxf(0,motor-dt)
+    swing_age+=dt
+    switch_time=maxf(0,switch_time-dt)
     alive_time+=dt
     stage_time+=dt
     invuln=maxf(0,invuln-dt)
@@ -535,13 +654,17 @@ func step(dt:float, move:float) -> void:
         if absf(walk_input)>0.15:
             if slash<=0: facing=1 if walk_input>0 else -1
             walk_phase+=dt*11*absf(walk_input)
-        var pace:int=127 if slash>0 and bag.item().key!="mower" else 212
-        x+=walk_input*speed_factor*(76 if ducking else pace)*dt
+        var pace:int=127 if slash>0 and bag.equipped not in [6,20] else 212
+        x+=walk_input*speed_factor*(.64 if trip.slow>0 else 1.0)*(76 if ducking else pace)*dt
     x=clampf(x,32,928)
-    if height>0 or vy>0:
+    footing=0
+    for ledge in trip.ledges():
+        if x>=ledge[0] and x<=ledge[0]+ledge[1] and height>=ledge[2] and vy<=0:
+            footing=maxf(footing,ledge[2])
+    if height>footing or vy>0:
         vy-=1290.0*dt
-        height=maxf(0,height+vy*dt)
-        if height==0.0: vy=0.0
+        height=maxf(footing,height+vy*dt)
+        if height==footing: vy=0.0
     if slash>0:
         slash=maxf(0,slash-dt)
         if slash>swing_time*.13 and slash<swing_time*.88: strike()
@@ -560,9 +683,10 @@ func step(dt:float, move:float) -> void:
             enter_post()
         if kind!=3 and (not guard or command_post):
             var uniform:=-1
-            if guard: uniform=15+guard_slot
+            if trip.route>0: uniform=trip.lineup[queue_index]
+            elif guard: uniform=15+guard_slot
             elif stage%9==4 and queue_index<MUSTER.size(): uniform=MUSTER[queue_index]
-            spawn(kind,1 if queue_index%2==(stage%2) else -1,uniform)
+            spawn(kind,1 if queue_index%2==(stage%2) else -1,uniform,true)
             queue_index+=1
             # Pairs enter from opposite wings. Leave a short break before the next pair.
             spawn_in=entry_interval()*(.58 if queue_index%2==1 else 1.32)
@@ -576,13 +700,21 @@ func step(dt:float, move:float) -> void:
             continue
         shot.x+=shot.v*dt
         shot.age+=dt
+        if shot.get("arc",false): shot.h=42+46*sin(shot.age*4+.68)
+        if shot.get("bounce",0)>0 and (shot.x<10 or shot.x>950):
+            shot.v*=-1
+            shot.x=clampf(shot.x,10,950)
+            shot.bounce-=1
         var touches_height:bool=height<32.0 if shot.kind==1 else (height<=shot.h+5 and height+(48 if ducking else 78)>=shot.h)
         if absf(shot.x-x)<24 and touches_height and invuln<=0:
             damage(2 if shot.kind==1 else 1,shot.x)
             shot.age=8.0
     shots=shots.filter(func(s):return s.age<6.0 and s.x> -35 and s.x<995)
     if mode!=Mode.PLAY: return
-    if queue_index==wave.size() and enemies.is_empty():
+    if queue_index==wave.size() and enemies.is_empty() and trip.clock<0:
+        trip.zones.clear()
+        bolts.clear()
+        motor=0
         shots.clear()
         score+=100+hp*12
         finish_delay=1.52

@@ -95,8 +95,8 @@ func run_checks() -> void:
     tap(4,Vector2(541,44),true)
     check(game.selection==18 and game.page==1,"collector pair on page two")
     check(game.shop_view.title_for(18)=="Silicone Dildo" and game.shop_view.title_for(19)=="G'lorp","original labels")
-    for i in range(2):
-        for slot in range(10):
+    for i in range(game.Armory.PAGES.size()):
+        for slot in game.Armory.PAGES[game.page].size():
             var item:int=game.Armory.PAGES[game.page][slot]
             tap(6,game.card_rect(slot).get_center(),true)
             check(game.selection==item,"armory grid selects the matching slot")
@@ -156,7 +156,8 @@ func run_checks() -> void:
     game.m.spawn_in=100
     game.m.combo_step=2
     game.m.chain_time=1
-    var victim=game.m.spawn(0,-1)
+    game.knockout.clear() # Isolate arena retention from earlier nonlethal impacts.
+    var victim=game.m.spawn(0,-1,11)
     victim.x=game.m.x+150
     game.m.attack()
     for frame in 13: await physics_frame

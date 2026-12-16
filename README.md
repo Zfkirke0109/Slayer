@@ -1,8 +1,41 @@
-# Boy Scout Slayer · 1.7.0
+# Boy Scout Slayer · 1.8.0
 
 Play a black-armored knight in an original side-view arcade brawler. The game features fictional scout patrols, cartoon blood, dismemberment and profanity. The armory and adult command post include two adult novelty collectibles. The opening uses the same illustrated characters as the game. At 7.02 seconds the camera cuts from the campfire to the knight drawing a sword. Choose **Skip opening** or **Replay opening** at camp.
 
-## New in 1.7.0
+## Holiday Havoc
+
+Use **Campaigns** at Android camp or **Pause → Campaigns** in a run. Choose a route, preview its scenery with the arrows and tap the round strip to cycle unlocked seasonal rounds. Starting a campaign replaces the current attempt. Coins, equipment and cleared rounds persist. **Winter guide** shows the animated additions. Tap the middle section name to jump to the next group.
+
+| Route | Rounds | How it plays |
+|---|---:|---|
+| Endless watch | Unlimited | Nine original arenas and the classic captain schedule |
+| Christmas, Hanukkah, New Year | 30 each | Four maps, ten patrols and four boss encounters per season. Bosses arrive on rounds 6, 12, 21 and 30. |
+| Holiday Mix | 30 | Rotation through all fifteen event maps, including Three Festivals Lodge, Aurora Trail and Grand Winter Fair |
+| Slayer’s Keep | 30 | Clear 35 rounds in an endless run to open six wings. Each wing ends with a boss. |
+| Blackthorn patrol | 30 | Sixteen named variants from four ranks |
+
+The new chapters save each clear. Retry a round with scaled starting stats or play continuously to retain the upgrades chosen during the run. To replay cleared Keep stages, select the wing stage with the arrows. At the New Year finale, run through six clock seals before time expires. Jump or dash out of marked lanes. Feathers add time. The Fallen Cherub leaves unharmed and completion pays 100 coins.
+
+| Blackthorn group | Members |
+|---|---|
+| Cub Scouts | Pip Pine, Toby Tumble, Kit Redtail, Ollie Otter |
+| Boy Scouts | Flynn Flint, Ash Bramble, Miles Moss, Reed Swift |
+| Adult leaders | Chief Rowan, Warden Moss, Captain Vale, Ranger Brisk |
+| Eagle Scouts | Ember Talon, Gale Crest, Peregrine, Northstar |
+
+### Armed patrols
+
+Starting on round 5, some regular opponents gain extra vitality and an equipment move. Their added moves alternate with their normal attacks. Look above the approaching character for an item name and dodge cue. The pool expands at 12, 21 and 30. Keep stages start twelve rounds higher on this equipment curve. Thirteen armory items appear alongside enemy-only Briar Drum, Rift Lantern, Crow Standard, Echo Chime, Void Dial and Ash Comet. Bosses keep their signature attacks.
+
+The Briar Chainsaw costs 9,600 coins on armory page three. The twelve Keep items unlock free after stages 2, 5, 7, 10, 12, 15, 17, 20, 22, 25, 27 and 30, in page order. Try locked items on the brass gong. The mower still costs 7,500 coins with its original reach and interval.
+
+**Pause → FX** cycles Full, Off and Low. Full adds directional spray, arcs and bouncing fragments to the fictional scout patrols. Adult leaders stagger or retreat, mechanical enemies scatter oil and parts, and spirits fade. Motion Low reduces ambient movement, flashes and recoil. The adult collector artwork remains limited to the armory and separate command posts.
+
+### Scope and testing notes
+
+The artwork uses shared rigs, hand-authored motifs and 20 cells per new profile in nine sprite sheets. The new maps use grouped painted backgrounds, animated overlays and static one-way ledges over the original continuous ground. Ramps, branching paths, conveyors and moving platforms from the sketches are scenic or simplified. The music adds pitched chimes to Blackthorn March. Some attack names share underlying movement and projectile routines. Entry into a fresh stage restores progress, not exact mid-battle positions or a saved buff draft. No new Android permissions are required.
+
+## Original captain rotation
 
 Ten bosses challenge the knight in turn. Each gets a short animated entrance, a line of dialogue and a reply from the Slayer. Tap to skip, or press Space, Enter or gamepad A. A warning beside the boss’s name shows when to jump, duck or evade. Open **Pause → Patrol field guide → Bosses** to see the rotation. The arrow keys, Tab and gamepad shoulder buttons also change pages.
 
@@ -49,7 +82,7 @@ Patrols enter in pairs from opposite sides. The winged cap marks a sprinting Tra
 
 Low hits, sweeps, rising strikes, slams and bursts have different impact animations. Each scout has eight independently moving layers. Drops follow the moving pieces, which kick up a second splash and leave streaks in the direction of travel. The scene keeps the settled pieces and blood marks when you leave for the armory and when you revisit that map in the same run. Starting a new run or leaving the game resets the arena surfaces.
 
-The renderer draws settled artwork to a 960 × 112 strip for each visited arena. Later visits add to the same strip. The nine patrol arenas and three command posts have separate strips. The game releases motion data once everything lands.
+The original campaign draws settled artwork to a 960 × 112 strip for each visited arena. Later visits add to the same strip. The nine patrol arenas and three command posts have separate strips. Expansion stages clear their marks at the next stage. The game releases motion data once everything lands.
 
 ## Play on Android
 
@@ -71,7 +104,7 @@ Use **Swap** to cycle through owned gear in a fight. The keyboard number keys 1�
 
 ## Camp armory
 
-The first round earns 210–700 coins. A full run through round three earns 670–2,000 before purchases. Every integer from 30 to 100 is equally likely for a regular scout. Nearby payouts stack on screen and a gold ring marks a 100-coin reward. Score and prices stay at 1.5.0 values. Earned coins, unlocked items and the equipped item carry over across retries and game restarts. Updating in place from 1.2–1.6 keeps balances and unlocks. The 1.3 and 1.4 releases shared two save keys. Each old purchase unlocks both the original collectible and its redesign at no charge. If you had one of those items equipped, the corresponding 1.4 redesign stays equipped. New purchases unlock individual items.
+The first round earns 210–700 coins. A full run through round three earns 670–2,000 before purchases. Every integer from 30 to 100 is equally likely for a regular scout. Nearby payouts stack on screen and a gold ring marks a 100-coin reward. Score and prices stay at 1.5.0 values. Earned coins, unlocked items and the equipped item carry over across retries and game restarts. Updating in place from 1.2–1.7 keeps balances and unlocks. The 1.3 and 1.4 releases shared two save keys. Each old purchase unlocks both the original collectible and its redesign at no charge. If you had one of those items equipped, the corresponding 1.4 redesign stays equipped. New purchases unlock individual items.
 
 The second page displays both originals alongside the Spring Hammer and Alien Claw. Tap the practice gong, press T or use gamepad X to try a swing, including on locked items. The knight can practice alone with the original 1.3 names and artwork. The original artwork and names also appear in the adult command post. In mixed patrols and scout encounters, the same inventory slots automatically display as Prism Fan and Void Comet. Your purchase, damage, reach and attack interval stay the same.
 
@@ -125,7 +158,7 @@ Use Godot **4.7.2 stable**, JDK 17, Android SDK Platform 36, Android SDK Build T
 
 For a release artifact, run `./tools/build.sh release` and sign the unsigned APK with your own Android signing key. Android requires the same certificate for an in-place update. Keep your signing key private. A locally signed development build may require uninstalling a differently signed copy first, which clears its scores.
 
-Version 1.7.0 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
+Version 1.8.0 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
 
 The native launcher plays the bundled MP4. It stores only the selected graphics preference and starts a private Godot activity in a separate process. The Godot project contains the combat simulation, touch input, presentation, original sprite atlas and sounds. Open `game/project.godot` in Godot to edit or play the arena directly. The Android opener and graphics picker are native Android screens.
 
@@ -135,17 +168,26 @@ After importing the project, run these checks from the checkout.
 
 ```sh
 godot --headless --path game --script ../tests/combat.gd
+godot --headless --path game --script ../tests/havoc.gd
+godot --path game --rendering-method mobile --script ../tests/winter_render.gd
+godot --path game --rendering-method gl_compatibility --script ../tests/winter_render.gd
 godot --path game --rendering-method mobile --script ../tests/presentation.gd
 godot --path game --rendering-method gl_compatibility --script ../tests/presentation.gd
 ```
 
-The combat suite plays the first three rounds with normal inputs. It checks the catalog, paired unlock migration, independent purchases, the first 200 rounds of pacing, all 71 possible coin values, single payouts, two full boss rotations, the 17-member muster, command-post transitions, claw extension and orb impacts, buff caps, rank rotation, mid-swing swaps, crouching, a 23-enemy debris stress test, 160 simulated round transitions and wave generation at round one million. The presentation suite checks simultaneous touch input, pause, the music loop, separate mute settings, stacked pickups, both field guide pages, boss entrances and skipping, both shop pages, the practice gong, arena forms, save and retry, and the supply chest. It compares rendered pixels before and after a second visit and checks two full rotations of the nine arenas. Pass `-- --screens=/absolute/output/directory` after the presentation script to save screenshots in an existing directory. The OpenGL test uses the host's configured driver. Check the adapter string to identify ANGLE.
+The combat suite plays the first three rounds with normal inputs. It checks the catalog, paired unlock migration, independent purchases, the first 200 rounds of pacing, all 71 possible coin values, single payouts, two full boss rotations, the 17-member muster, command-post transitions, claw extension and orb impacts, buff caps, rank rotation, mid-swing swaps, crouching, a 23-enemy debris stress test, 160 simulated round transitions and wave generation at round one million. The presentation suite checks simultaneous touch input, pause, the music loop, separate mute settings, stacked pickups, both field guide pages, boss entrances and skipping, all four shop pages, the practice gong, arena forms, save and retry, and the supply chest. It compares rendered pixels before and after a second visit and checks two full rotations of the nine arenas. Pass `-- --screens=/absolute/output/directory` after the presentation script to save screenshots in an existing directory. The OpenGL test uses the host's configured driver. Check the adapter string to identify ANGLE.
+
+The Havoc suite accelerates encounters to check all six chapter routes, map and gear eligibility, unlocks, saves and timed objectives. The winter rendering suite uses staged rounds and exercises both directions of the new items. These fixtures are not a balance playthrough. Release 1.8.0 was checked with desktop Vulkan (llvmpipe) and OpenGL ES through ANGLE (SwiftShader). Physical device performance, haptic feedback, Android suspend and process-death behavior remain unverified.
 
 ## Art and audio
 
 All runtime assets are checked in. To regenerate the artwork and effects, install Python with NumPy, SciPy and Pillow, librsvg, Cairo, DejaVu fonts, and FFmpeg with rubberband, libx264 and AAC. Run these from the project root on Linux.
 
 ```sh
+python tools/havoc/catalog.py
+python tools/havoc/sprites.py
+python tools/havoc/landscapes.py
+python tools/havoc/gear.py
 python tools/illustrate.py
 python tools/frontiers.py
 python tools/sound.py

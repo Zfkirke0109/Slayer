@@ -1,5 +1,6 @@
 extends RefCounted
 ## Catalog order also indexes the painted item strip. Save stable keys across upgrades.
+const Data=preload("res://scripts/havoc_data.gd")
 const ITEMS = [
     {"key":"sword", "name":"Knight Sword", "price":0, "bonus":0, "reach":96, "delay":.27, "perk":"Balanced three-hit combo"},
     {"key":"dagger", "name":"Twin Fangs", "price":3000, "bonus":0, "reach":68, "delay":.14, "perk":"Double blades · rapid strikes"},
@@ -21,9 +22,9 @@ const ITEMS = [
     {"key":"ram", "name":"Meteor Ram", "price":14500, "bonus":2, "reach":106, "delay":.38, "perk":"Dash through foes to deal damage"},
     {"key":"prism", "name":"Prism Fan", "price":2000, "bonus":1, "reach":101, "delay":.27, "perk":"Fast strikes · extended stun"},
     {"key":"comet", "name":"Void Comet", "price":9000, "bonus":1, "reach":216, "delay":.39, "perk":"Third strike bursts in a wide arc"}
-]
+] + Data.ITEMS
 # Pages use stable catalog slots. Originals and their two offshoots share page two.
-const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16]]
+const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16],[20,21,22,23,24,25,26],[27,28,29,30,31,32]]
 const LEGACY_PAIRS={"silicone":["spring","prism"],"glorp":["claw","comet"]}
 const MIN_BOUNTY := 30
 const MAX_BOUNTY := 100
@@ -32,6 +33,23 @@ var bounty_rng := RandomNumberGenerator.new()
 var coins := 0
 var owned := ["sword"]
 var equipped := 0
+var endless_record:=0
+var keep_record:=0
+var records:Dictionary={}
+var last_maps:Dictionary={}
+
+func locked(index:int) -> bool:
+    return ITEMS[index].get("unlock",0)>keep_record and not owned.has(ITEMS[index].key)
+
+func complete(route:int,number:int) -> void:
+    var key:=str(route)
+    records[key]=maxi(records.get(key,0),number)
+    if route==0: endless_record=maxi(endless_record,number)
+    if route==5:
+        keep_record=maxi(keep_record,number)
+        for item in Data.ITEMS:
+            if item.unlock>0 and item.unlock<=keep_record and not owned.has(item.key):
+                owned.append(item.key)
 
 func bounty(kind:int) -> int:
     if kind==3: return MAX_BOUNTY
@@ -41,7 +59,7 @@ func item() -> Dictionary:
     return ITEMS[equipped]
 
 func purchase(index:int) -> bool:
-    if index < 0 or index >= ITEMS.size(): return false
+    if index < 0 or index >= ITEMS.size() or locked(index): return false
     var entry:Dictionary = ITEMS[index]
     if not owned.has(entry.key):
         if entry.price > coins: return false
@@ -51,11 +69,19 @@ func purchase(index:int) -> bool:
     return true
 
 func write_to(config:ConfigFile) -> void:
+    config.set_value("routes","records",records)
+    config.set_value("routes","maps",last_maps)
     config.set_value("shop","coins",coins)
     config.set_value("shop","owned",owned.duplicate())
     config.set_value("shop","equipped",item().key)
 
 func restore(config:ConfigFile) -> void:
+    var previous=config.get_value("routes","records",{})
+    var maps=config.get_value("routes","maps",{})
+    if previous is Dictionary: records=previous.duplicate()
+    if maps is Dictionary: last_maps=maps.duplicate()
+    endless_record=maxi(0,int(records.get("0",0)))
+    keep_record=clampi(int(records.get("5",0)),0,30)
     coins = maxi(0, int(config.get_value("shop","coins",0)))
     var saved = config.get_value("shop","owned",[])
     var selected = config.get_value("shop","equipped","sword")

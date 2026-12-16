@@ -68,7 +68,8 @@ public final class CampActivity extends Activity {
         closeFilm();
         stage.removeAllViews();
         background(R.drawable.poster, "Boy Scout Slayer");
-        button("Begin watch   ›", 65, 382, 249, 55, true, v -> startWatch());
+        button("Begin watch   ›", 65, 382, 249, 55, true, v -> startWatch(false));
+        button("Campaigns   ›", 330, 382, 192, 55, false, v -> startWatch(true));
         button(gles ? "Graphics  ·  GLES / ANGLE" : "Graphics  ·  Vulkan",
                 65, 452, 265, 50, false, v -> showGraphics());
         button("Replay opening", 344, 452, 177, 50, false, v -> showOpening());
@@ -94,11 +95,11 @@ public final class CampActivity extends Activity {
         showGraphics();
     }
 
-    private void startWatch() {
+    private void startWatch(boolean campaigns) {
         Intent i = new Intent(this, WatchActivity.class);
         i.putExtra("command_line_params", new String[]{"--main-pack", "res://watch.pck",
                 "--rendering-method", gles ? "gl_compatibility" : "mobile",
-                "--rendering-driver", gles ? "opengl3" : "vulkan", "--fullscreen"});
+                "--rendering-driver", gles ? "opengl3" : "vulkan", "--fullscreen", "--", campaigns ? "campaigns" : "watch"});
         startActivity(i);
     }
 

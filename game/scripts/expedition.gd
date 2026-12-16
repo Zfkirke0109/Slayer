@@ -1,0 +1,282 @@
+extends RefCounted
+## Optional chapters. Simulation owns all timers, the renderer only reads them.
+const D=preload("res://scripts/havoc_data.gd")
+const ROUTES=["Endless watch","Christmas","Hanukkah","New Year","Holiday Mix","Slayer’s Keep","Blackthorn patrol"]
+const MILESTONES=[6,12,21,30]
+const KEEP_AT=35
+const CHERUB=66
+const FIRST=25
+const KEEP=67
+const SCOUTS=133
+var route:=0
+var offset:=0
+var map_index:=-1
+var lineup:Array=[]
+var zones:Array=[]
+var feathers:Array=[]
+var seals:Array=[]
+var slow:=0.0
+var dark:=0.0
+var clock:=-1.0
+var seal:=0
+var departure:=0.0
+var arrival:=0.0
+var elapsed:=0.0
+var raid_done:=false
+var puzzle_x:=480.0
+var dropped:=0
+var atlas_keys:=0
+
+static func entry(id:int) -> Dictionary:
+    return D.ACTORS[id-FIRST]
+
+static func valid(id:int) -> bool:
+    return id>=0 and id<FIRST+D.ACTORS.size() and id!=CHERUB
+
+static func material(id:int) -> String:
+    if id<FIRST: return "adult" if id in [15,16,17,18,19] else "scout"
+    return entry(id).material
+
+static func size(id:int) -> float:
+    if id in range(133,137): return .83
+    if entry(id).kind==3: return 1.45
+    if id>=141: return 1.13
+    return 1.02 if entry(id).kind==1 else .97
+
+static func maps(r:int) -> Array:
+    if r==4: return range(15)
+    if r==5: return range(15,45)
+    if r in [1,2,3]: return range((r-1)*4,r*4)
+    return []
+
+static func location(r:int,number:int,start:int) -> int:
+    var list:=maps(r)
+    if list.is_empty(): return -1
+    if r==5: return 15+number%30
+    return list[posmod(start+number*(7 if r==4 else 1),list.size())]
+
+func title(number:int) -> String:
+    return D.LEVELS[location(route,number,offset)].name
+
+func ledges() -> Array:
+    return [] if map_index<0 else D.LEVELS[map_index].ledges
+
+func reset(m) -> void:
+    zones.clear()
+    feathers.clear()
+    seals.clear()
+    slow=0
+    dark=0
+    clock=-1
+    departure=0
+    elapsed=0
+    seal=0
+    dropped=0
+    atlas_keys=0
+    raid_done=false
+    var n:int=m.stage
+    map_index=location(route,n,offset)
+    arrival=3.2 if route==5 and n%5==0 else 0.0
+    if route==0: return
+    m.boss_profile=-1
+    lineup.clear()
+    var count:=6+mini(8,n/3)
+    if route==5:
+        var first:=KEEP+n*2
+        lineup=[first,first+1,15+n%2]
+        for i in count-3:
+            lineup.append(first-(i*3+n)%(mini(9,n*2)+1) if i%4 else first+1)
+        if n>=5: lineup[3]=KEEP+(n*7)%(n/5*10)
+        if n%5==4: m.boss_profile=127+n/5
+    elif route==6:
+        for i in count+2: lineup.append(SCOUTS+(i*5+n*3)%16)
+    else:
+        for i in count:
+            var season:int=(n+i)%3 if route==4 else route-1
+            lineup.append(FIRST+season*14+(i*3+n*7)%10)
+        var slot:=MILESTONES.find(n+1)
+        if slot>=0:
+            var season:int=[0,1,2,2][slot] if route==4 else route-1
+            m.boss_profile=FIRST+14*season+10+slot
+    if m.boss_profile>=0: lineup.append(m.boss_profile)
+    m.wave=[]
+    for id in lineup:
+        m.wave.append(id-15 if id<FIRST else entry(id).kind)
+
+func start_clock(m) -> void:
+    clock=32
+    seals=[160,776,305,850,110,565]
+    m.x=480
+    m.emit_cue("chime",480)
+
+func clock_tick(m,dt:float) -> void:
+    if clock<0: return
+    clock-=dt
+    puzzle_x=480+330*sin((32-clock)*1.25)
+    if clock<=0:
+        m.mode=m.Mode.LOST
+        m.emit_cue("fall",m.x)
+        return
+    if elapsed>=dropped*2.15:
+        dropped+=1
+        feathers.append(Vector2(110+(dropped*277)%740,45+35*(dropped%2)))
+        if dropped%2:
+            mark(m.x,54,1.16,"judgment")
+        else:
+            mark(m.x,105,1.0,"flight")
+        m.emit_cue("warning",m.x)
+    for i in range(feathers.size()-1,-1,-1):
+        if absf(feathers[i].x-m.x)<35 and absf(feathers[i].y-m.height-40)<54:
+            clock+=1.5
+            feathers.remove_at(i)
+            m.emit_cue("chime",m.x)
+    if absf(m.x-seals[seal])<34 and m.height<27:
+        seal+=1
+        m.emit_cue("chime",m.x)
+        if seal==seals.size():
+            clock=-1
+            raid_done=true
+            departure=1.52
+            zones.clear()
+            m.bag.coins+=100
+            m.round_coins+=100
+            m.earned+=100
+            m.score+=400
+            m.emit_cue("resolved",m.x)
+
+func mark(px:float,radius:float,delay:float,style:String) -> void:
+    if zones.size()<20:
+        zones.append({"x":clampf(px,40,920),"radius":radius,"t":delay,"span":delay,"style":style})
+
+func tick(m,dt:float) -> void:
+    elapsed+=dt
+    slow=maxf(0,slow-dt)
+    dark=maxf(0,dark-dt)
+    clock_tick(m,dt)
+    for z in zones:
+        z.t-=dt
+        if z.style=="star" and absf(z.x-m.x)<z.radius:
+            atlas_keys+=1
+            z.t=-1
+            m.emit_cue("chime",z.x)
+        if z.t>0: continue
+        if absf(z.x-m.x)<z.radius and m.height<43 and m.dash<=0:
+            if z.style in ["ice","foam"]: slow=1.3
+            elif z.style in ["flight","judgment"]: clock=maxf(.01,clock-2.5)
+            elif z.style!="star": m.damage(1,z.x)
+        if z.style!="star": m.emit_cue("pulse",z.x,5)
+    zones=zones.filter(func(z):return z.t>0)
+
+static func phase(e:Dictionary) -> int:
+    return 2 if e.hp*3<=e.max_hp else (1 if e.hp*3<=e.max_hp*2 else 0)
+
+static func hint(e:Dictionary) -> String:
+    var move:String=entry(e.profile).move
+    if move in ["pair","fan","echo","ray","cone","glint","ricochet","spark","beam","eight","gust","spiral","dark","flash"]: return "DUCK"
+    if move=="turn": return "DUCK" if e.beat%2==0 else "JUMP"
+    if move in ["scatter","sky","timer","mark","bloom","rain","midnight","constellation","lock","frost","toast","forge"]: return "MOVE"
+    return "JUMP / DASH"
+
+func volley(m,e,n:int,delay:=.17) -> void:
+    for i in n:
+        m.launch(e.x,62+i%3*6,(205+e.profile%7*13-i*8)*e.face,0,delay*i)
+
+func wave(m,e,n:int,speed:=190.0) -> void:
+    for side in [-1,1]:
+        for i in n: m.launch(e.x,9,speed*side,1,i*.34)
+
+func summon(m,e,profile:int) -> void:
+    if m.enemies.size()>=5 or e.beat%3!=0: return
+    var ally=m.spawn(entry(profile).kind,-e.face,profile)
+    ally.minion=true
+    ally.hp=2
+    ally.max_hp=2
+
+func release(m,e) -> void:
+    var a:=entry(e.profile)
+    var p:=phase(e) if e.kind==3 else 0
+    var dist:float=absf(m.x-e.x)
+    var alternate:bool=e.beat%2==1
+    e.h=0
+    match a.move:
+        "ricochet":
+            volley(m,e,1)
+            m.shots.back().bounce=2
+        "pair","echo","fan","cone","ray","spark","gust","glint","beam","spiral","flash":
+            volley(m,e,{"pair":2,"echo":2,"ray":1,"beam":1,"glint":1,"spark":2,"spiral":4}.get(a.move,3),.12+e.profile%5*.04)
+            if a.move=="flash":
+                for ally in m.enemies: ally.haste=2.2
+        "arc","cork":
+            m.launch(e.x,72,150*e.face,0)
+            m.shots.back().arc=true
+            mark(m.x,56,.96,"foam" if a.move=="cork" else "fire")
+        "rally":
+            for ally in m.enemies: ally.haste=3.0
+            if e.profile==61 and e.beat==0: summon(m,e,53)
+            wave(m,e,1,147)
+        "magnet":
+            if m.height<36 and m.dash<=0: m.x=move_toward(m.x,e.x,57)
+            wave(m,e,1)
+        "blink","fold","ghost","mirror":
+            mark(e.x,50,.7,"echo")
+            e.x=clampf(m.x+e.face*(110 if a.move=="fold" else 85),50,910)
+            e.face*=-1
+            if a.move=="mirror": volley(m,e,2)
+            else: wave(m,e,1)
+        "mark","timer","bloom","rain","scatter","sky","lock","constellation":
+            for i in 1+e.profile%3:
+                mark(m.x+((i+1)/2)*135*(1 if i%2 else -1),42+e.profile%11,.76+.17*i,a.move)
+        "barrier","guard","brace","parry":
+            e.ward=1
+            wave(m,e,1,160+e.profile%6*14)
+        "slow","still","chain","field","orbit","eclipse","ring","puff","drift":
+            if a.move in ["still","eclipse"]: dark=1.85
+            if a.move in ["slow","chain","still"] and dist<205 and m.height<40: slow=1.1
+            if a.move=="drift": e.x=clampf(e.x-e.face*83,70,890)
+            wave(m,e,1+p,162+e.profile%7*13)
+        "frost","midnight","toast","forge":
+            for i in range(-1,2+p):
+                mark(m.x+133*i,47,.97+abs(i)*.21,"foam" if a.move=="toast" and i==1 else a.move)
+            if a.move=="forge" and p: wave(m,e,1)
+            if a.move=="toast": e.decoy=1.45
+            if a.move=="midnight": m.emit_cue("chime",e.x)
+        "santa","throne":
+            wave(m,e,1+p,170+35*p)
+            if p>0 or a.move=="throne":
+                summon(m,e,33 if a.move=="santa" else 83)
+                mark(m.x,57,1.18,"gift" if a.move=="santa" else "chair")
+        "eight","dark","turn":
+            if a.move=="dark":
+                dark=1.8
+                summon(m,e,48)
+            if a.move=="turn" and alternate: wave(m,e,1+p,235)
+            else: volley(m,e,8 if a.move=="eight" else 2+p,.24)
+            if a.move=="turn" and p==2:
+                for i in 6:
+                    if i!=e.beat%6: mark(80+160*i,62,1.3,"ring")
+        "gate","eclipseboss","crown","atlas":
+            if a.move=="atlas":
+                if atlas_keys:
+                    e.stun=1.5
+                    atlas_keys=0
+                mark(210 if alternate else 750,42,3.3,"star")
+            if a.move=="gate" and alternate: e.ward=1
+            if a.move=="crown": e.decoy=2.1
+            if a.move=="eclipseboss" and alternate: dark=1.7
+            if alternate: volley(m,e,2+p)
+            else: wave(m,e,1+p,187)
+        _:
+            var span:float=105 if e.kind==3 else 30+e.profile%7*8
+            if a.move in ["speed","roll","lunge","slide","dash"]: span+=27
+            e.x=clampf(e.x+e.face*span,18,942)
+            if absf(m.x-e.x)<69 and m.height<55: m.damage(2 if e.kind==3 else 1,e.x)
+            if a.move in ["leap","slide"]: mark(e.x,64,.38,"ice")
+            if a.move in ["bell","slam","smash","sweep","bounce","wave","spin","dive"]: wave(m,e,1+p)
+            if a.move in ["combo","triple","bash"]: volley(m,e,2 if a.move=="triple" else 1)
+            if a.move in ["combo","dodge","flutter"]: e.x=clampf(e.x-e.face*83,18,942)
+            if a.move=="dive": mark(m.x,65,.8,"sky")
+    e.beat+=1
+    e.state="recover"
+    e.timer=(1.46-.09*p if e.kind==3 else .72+e.profile%5*.1)/(1+.31*m.tempo)
+    m.emit_cue("pulse",e.x,43)
+

@@ -1,0 +1,1385 @@
+{
+  "status": "design proposal",
+  "enemies": [
+    {
+      "id": "castle_enemy_001",
+      "name": "Bronze Gatekeeper",
+      "wing": "Gatehouse",
+      "role": "heavy construct",
+      "attack": "Gate Slam",
+      "weapon": "bronze door shield",
+      "visual": "riveted portcullis armor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_002",
+      "name": "Banner Sentinel",
+      "wing": "Gatehouse",
+      "role": "support adult guard",
+      "attack": "Rally Signal",
+      "weapon": "banner staff",
+      "visual": "crimson tabard and neckerchief",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_003",
+      "name": "Cobble Skitter",
+      "wing": "Gatehouse",
+      "role": "quick automaton",
+      "attack": "Cobble Dash",
+      "weapon": "spring feet",
+      "visual": "low four-legged stone chassis",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_004",
+      "name": "Bell Tower Ranger",
+      "wing": "Gatehouse",
+      "role": "ranged adult ranger",
+      "attack": "Bell Echo",
+      "weapon": "resonance baton",
+      "visual": "tan uniform and bronze bell pack",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_005",
+      "name": "Drawbridge Golem",
+      "wing": "Gatehouse",
+      "role": "heavy construct",
+      "attack": "Bridge Sweep",
+      "weapon": "hinged arm",
+      "visual": "wood and iron body",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_006",
+      "name": "Latch Imp",
+      "wing": "Gatehouse",
+      "role": "trickster spirit",
+      "attack": "Latch Flicker",
+      "weapon": "magical key",
+      "visual": "floating keyhole mask",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_007",
+      "name": "Torch Sentry",
+      "wing": "Gatehouse",
+      "role": "ranged construct",
+      "attack": "Torch Arc",
+      "weapon": "enchanted torch",
+      "visual": "iron cage head and amber light",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_008",
+      "name": "Rampart Captain",
+      "wing": "Gatehouse",
+      "role": "elite adult leader",
+      "attack": "Guard Formation",
+      "weapon": "ceremonial saber",
+      "visual": "weathered cape and merit pins",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_009",
+      "name": "Shield Crawler",
+      "wing": "Gatehouse",
+      "role": "defensive construct",
+      "attack": "Shield Roll",
+      "weapon": "round shield",
+      "visual": "rolling bronze shell",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_010",
+      "name": "Gargoyle Watcher",
+      "wing": "Gatehouse",
+      "role": "aerial stone construct",
+      "attack": "Wing Gust",
+      "weapon": "stone wings",
+      "visual": "granite gargoyle silhouette",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_011",
+      "name": "Silver Butler",
+      "wing": "Great Hall",
+      "role": "swift automaton",
+      "attack": "Silver Sweep",
+      "weapon": "serving tray",
+      "visual": "polished silver waistcoat chassis",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_012",
+      "name": "Banquet Golem",
+      "wing": "Great Hall",
+      "role": "heavy construct",
+      "attack": "Table Thump",
+      "weapon": "wooden mallet",
+      "visual": "oak table body and brass fittings",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_013",
+      "name": "Chandelier Wisp",
+      "wing": "Great Hall",
+      "role": "floating spirit",
+      "attack": "Prism Rain",
+      "weapon": "light crystals",
+      "visual": "floating crystal ring",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_014",
+      "name": "Tapestry Phantom",
+      "wing": "Great Hall",
+      "role": "illusion spirit",
+      "attack": "Woven Mirror",
+      "weapon": "spectral ribbons",
+      "visual": "animated patterned cloth",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_015",
+      "name": "Hearth Keeper",
+      "wing": "Great Hall",
+      "role": "adult support guard",
+      "attack": "Hearth Pulse",
+      "weapon": "ember lantern",
+      "visual": "heavy apron and ranger scarf",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_016",
+      "name": "Royal Standard",
+      "wing": "Great Hall",
+      "role": "support construct",
+      "attack": "Royal Rally",
+      "weapon": "flag pole",
+      "visual": "animated heraldic banner",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_017",
+      "name": "Cupboard Mimic",
+      "wing": "Great Hall",
+      "role": "ambush construct",
+      "attack": "Cabinet Snap",
+      "weapon": "hinged panels",
+      "visual": "walking antique cabinet",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_018",
+      "name": "Hall Drummer",
+      "wing": "Great Hall",
+      "role": "adult support leader",
+      "attack": "Drum Wave",
+      "weapon": "war drum",
+      "visual": "broad coat and drum harness",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_019",
+      "name": "Marble Dancer",
+      "wing": "Great Hall",
+      "role": "evasive construct",
+      "attack": "Marble Spin",
+      "weapon": "stone fans",
+      "visual": "jointed marble figure",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_020",
+      "name": "Crown Guard",
+      "wing": "Great Hall",
+      "role": "elite adult guard",
+      "attack": "Crown Parry",
+      "weapon": "ornate shield",
+      "visual": "gold trim and tall helmet",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_021",
+      "name": "Ink Wraith",
+      "wing": "Library",
+      "role": "ranged spirit",
+      "attack": "Ink Bloom",
+      "weapon": "quill wand",
+      "visual": "floating ink cloud and book cover",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_022",
+      "name": "Archive Keeper",
+      "wing": "Library",
+      "role": "adult ranger",
+      "attack": "Page Screen",
+      "weapon": "book staff",
+      "visual": "spectacles and patched scout coat",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_023",
+      "name": "Bookstack Golem",
+      "wing": "Library",
+      "role": "heavy construct",
+      "attack": "Shelf Shift",
+      "weapon": "bookcase arms",
+      "visual": "stacked leather-bound books",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_024",
+      "name": "Quill Sprite",
+      "wing": "Library",
+      "role": "fast construct",
+      "attack": "Quill Spiral",
+      "weapon": "enchanted feathers",
+      "visual": "paper bird silhouette",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_025",
+      "name": "Compass Scribe",
+      "wing": "Library",
+      "role": "ranged automaton",
+      "attack": "Compass Arc",
+      "weapon": "magical compass",
+      "visual": "brass surveyor frame",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_026",
+      "name": "Lantern Indexer",
+      "wing": "Library",
+      "role": "support construct",
+      "attack": "Index Glow",
+      "weapon": "lantern",
+      "visual": "glowing numbered panels",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_027",
+      "name": "Map Phantom",
+      "wing": "Library",
+      "role": "illusion spirit",
+      "attack": "Map Fold",
+      "weapon": "paper ribbons",
+      "visual": "folded chart body",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_028",
+      "name": "Clock Librarian",
+      "wing": "Library",
+      "role": "timed construct",
+      "attack": "Tick Pulse",
+      "weapon": "pendulum staff",
+      "visual": "clock face and coat shell",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_029",
+      "name": "Seal Sentinel",
+      "wing": "Library",
+      "role": "defensive construct",
+      "attack": "Seal Barrier",
+      "weapon": "wax seal shield",
+      "visual": "red wax and parchment armor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_030",
+      "name": "Atlas Warden",
+      "wing": "Library",
+      "role": "elite adult leader",
+      "attack": "Atlas Field",
+      "weapon": "celestial staff",
+      "visual": "midnight cape and map badges",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_031",
+      "name": "Gear Hound",
+      "wing": "Foundry",
+      "role": "fast automaton",
+      "attack": "Gear Pounce",
+      "weapon": "spring legs",
+      "visual": "brass canine chassis",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_032",
+      "name": "Copper Riveter",
+      "wing": "Foundry",
+      "role": "ranged construct",
+      "attack": "Rivet Spark",
+      "weapon": "spark wand",
+      "visual": "copper plating and visor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_033",
+      "name": "Boiler Sentinel",
+      "wing": "Foundry",
+      "role": "heavy construct",
+      "attack": "Steam Puff",
+      "weapon": "pressure wheel",
+      "visual": "round boiler torso",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_034",
+      "name": "Anvil Golem",
+      "wing": "Foundry",
+      "role": "heavy construct",
+      "attack": "Anvil Bounce",
+      "weapon": "anvil hammer",
+      "visual": "black iron block body",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_035",
+      "name": "Magnet Warden",
+      "wing": "Foundry",
+      "role": "control construct",
+      "attack": "Magnet Pulse",
+      "weapon": "magical magnet",
+      "visual": "horseshoe-shaped shoulders",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_036",
+      "name": "Ash Sprite",
+      "wing": "Foundry",
+      "role": "evasive spirit",
+      "attack": "Ash Drift",
+      "weapon": "ember motes",
+      "visual": "floating charcoal silhouette",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_037",
+      "name": "Furnace Keeper",
+      "wing": "Foundry",
+      "role": "adult technician",
+      "attack": "Heat Signal",
+      "weapon": "forge lantern",
+      "visual": "leather apron and adult scout scarf",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_038",
+      "name": "Chainwheel Drone",
+      "wing": "Foundry",
+      "role": "mobile construct",
+      "attack": "Wheel Dash",
+      "weapon": "rotating wheel",
+      "visual": "single-wheel iron chassis",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_039",
+      "name": "Glassblower Automaton",
+      "wing": "Foundry",
+      "role": "ranged construct",
+      "attack": "Glass Glint",
+      "weapon": "crystal wand",
+      "visual": "transparent colored shell",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_040",
+      "name": "Foundry Marshal",
+      "wing": "Foundry",
+      "role": "elite adult leader",
+      "attack": "Forge Command",
+      "weapon": "ceremonial hammer",
+      "visual": "dark apron and brass badges",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_041",
+      "name": "Moon Moth",
+      "wing": "Observatory",
+      "role": "aerial spirit",
+      "attack": "Lunar Flutter",
+      "weapon": "light wings",
+      "visual": "silver moth silhouette",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_042",
+      "name": "Star Dial",
+      "wing": "Observatory",
+      "role": "ranged construct",
+      "attack": "Dial Ray",
+      "weapon": "astral lens",
+      "visual": "rotating star chart",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_043",
+      "name": "Comet Courier",
+      "wing": "Observatory",
+      "role": "fast adult ranger",
+      "attack": "Comet Dash",
+      "weapon": "signal baton",
+      "visual": "navy scarf and comet pins",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_044",
+      "name": "Orrery Golem",
+      "wing": "Observatory",
+      "role": "heavy construct",
+      "attack": "Orbit Sweep",
+      "weapon": "orbit rings",
+      "visual": "brass planetary model body",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_045",
+      "name": "Prism Sentinel",
+      "wing": "Observatory",
+      "role": "defensive construct",
+      "attack": "Prism Shield",
+      "weapon": "crystal shield",
+      "visual": "faceted glass armor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_046",
+      "name": "Cloud Phantom",
+      "wing": "Observatory",
+      "role": "evasive spirit",
+      "attack": "Cloud Shift",
+      "weapon": "mist ribbons",
+      "visual": "floating vapor form",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_047",
+      "name": "Telescope Keeper",
+      "wing": "Observatory",
+      "role": "adult support ranger",
+      "attack": "Beacon Flash",
+      "weapon": "lens staff",
+      "visual": "long coat and telescope pack",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_048",
+      "name": "Meteor Toy",
+      "wing": "Observatory",
+      "role": "mobile construct",
+      "attack": "Meteor Roll",
+      "weapon": "stone sphere",
+      "visual": "cratered glowing toy shell",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_049",
+      "name": "Eclipse Guard",
+      "wing": "Observatory",
+      "role": "elite construct",
+      "attack": "Eclipse Pulse",
+      "weapon": "sun-moon disc",
+      "visual": "half silver half gold armor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_050",
+      "name": "Astral Captain",
+      "wing": "Observatory",
+      "role": "elite adult leader",
+      "attack": "Constellation Call",
+      "weapon": "star staff",
+      "visual": "dark blue cape and badges",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_051",
+      "name": "Coin Swarm",
+      "wing": "Royal Vault",
+      "role": "fast construct",
+      "attack": "Coin Spiral",
+      "weapon": "golden discs",
+      "visual": "floating coin cluster",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_052",
+      "name": "Lockbox Guardian",
+      "wing": "Royal Vault",
+      "role": "heavy construct",
+      "attack": "Lockbox Brace",
+      "weapon": "vault shield",
+      "visual": "square safe body",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_053",
+      "name": "Mirror Knight",
+      "wing": "Royal Vault",
+      "role": "illusion construct",
+      "attack": "Mirror Step",
+      "weapon": "reflective blade",
+      "visual": "silver plate armor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_054",
+      "name": "Keyring Ranger",
+      "wing": "Royal Vault",
+      "role": "adult skirmisher",
+      "attack": "Key Flash",
+      "weapon": "key staff",
+      "visual": "green neckerchief and key belt",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_055",
+      "name": "Gem Beetle",
+      "wing": "Royal Vault",
+      "role": "mobile construct",
+      "attack": "Gem Roll",
+      "weapon": "crystal shell",
+      "visual": "jeweled mechanical beetle",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_056",
+      "name": "Velvet Phantom",
+      "wing": "Royal Vault",
+      "role": "evasive spirit",
+      "attack": "Curtain Fold",
+      "weapon": "spectral fabric",
+      "visual": "purple curtain silhouette",
+      "target_class": "spirit"
+    },
+    {
+      "id": "castle_enemy_057",
+      "name": "Coffer Keeper",
+      "wing": "Royal Vault",
+      "role": "adult support leader",
+      "attack": "Coffer Rally",
+      "weapon": "signal horn",
+      "visual": "formal scoutmaster coat",
+      "target_class": "adult_humanoid"
+    },
+    {
+      "id": "castle_enemy_058",
+      "name": "Throne Drone",
+      "wing": "Royal Vault",
+      "role": "ranged construct",
+      "attack": "Throne Beam",
+      "weapon": "light scepter",
+      "visual": "small flying crown chassis",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_059",
+      "name": "Obsidian Sentinel",
+      "wing": "Royal Vault",
+      "role": "heavy construct",
+      "attack": "Obsidian Ring",
+      "weapon": "stone shield",
+      "visual": "black angular armor",
+      "target_class": "construct"
+    },
+    {
+      "id": "castle_enemy_060",
+      "name": "Regent of Keys",
+      "wing": "Royal Vault",
+      "role": "elite adult leader",
+      "attack": "Royal Lock",
+      "weapon": "ornate key staff",
+      "visual": "long coat and antique medals",
+      "target_class": "adult_humanoid"
+    }
+  ],
+  "stages": [
+    {
+      "id": "castle_stage_01",
+      "name": "Moonlit Approach",
+      "wing": "Gatehouse",
+      "layout": "wide courtyard, ramp to gate",
+      "scenery": "fog and lanterns",
+      "enemy_pool": [
+        "castle_enemy_001",
+        "castle_enemy_002",
+        "castle_enemy_003",
+        "castle_enemy_004",
+        "castle_enemy_005",
+        "castle_enemy_006",
+        "castle_enemy_007",
+        "castle_enemy_008",
+        "castle_enemy_009",
+        "castle_enemy_010"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_02",
+      "name": "Drawbridge Crossing",
+      "wing": "Gatehouse",
+      "layout": "bridge and accessible side route",
+      "scenery": "slow moving bridge sections",
+      "enemy_pool": [
+        "castle_enemy_001",
+        "castle_enemy_002",
+        "castle_enemy_003",
+        "castle_enemy_004",
+        "castle_enemy_005",
+        "castle_enemy_006",
+        "castle_enemy_007",
+        "castle_enemy_008",
+        "castle_enemy_009",
+        "castle_enemy_010"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_03",
+      "name": "Guardhouse",
+      "wing": "Gatehouse",
+      "layout": "low platforms and open floor",
+      "scenery": "bell cues",
+      "enemy_pool": [
+        "castle_enemy_001",
+        "castle_enemy_002",
+        "castle_enemy_003",
+        "castle_enemy_004",
+        "castle_enemy_005",
+        "castle_enemy_006",
+        "castle_enemy_007",
+        "castle_enemy_008",
+        "castle_enemy_009",
+        "castle_enemy_010"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_04",
+      "name": "Rampart Walk",
+      "wing": "Gatehouse",
+      "layout": "battlements and stairs",
+      "scenery": "wind and distant clouds",
+      "enemy_pool": [
+        "castle_enemy_001",
+        "castle_enemy_002",
+        "castle_enemy_003",
+        "castle_enemy_004",
+        "castle_enemy_005",
+        "castle_enemy_006",
+        "castle_enemy_007",
+        "castle_enemy_008",
+        "castle_enemy_009",
+        "castle_enemy_010"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_05",
+      "name": "Portcullis Court",
+      "wing": "Gatehouse",
+      "layout": "large flat arena",
+      "scenery": "rising decorative gate",
+      "enemy_pool": [
+        "castle_enemy_001",
+        "castle_enemy_002",
+        "castle_enemy_003",
+        "castle_enemy_004",
+        "castle_enemy_005",
+        "castle_enemy_006",
+        "castle_enemy_007",
+        "castle_enemy_008",
+        "castle_enemy_009",
+        "castle_enemy_010"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": "castle_boss_01"
+    },
+    {
+      "id": "castle_stage_06",
+      "name": "Entrance Gallery",
+      "wing": "Great Hall",
+      "layout": "pillars and balcony",
+      "scenery": "animated portraits",
+      "enemy_pool": [
+        "castle_enemy_011",
+        "castle_enemy_012",
+        "castle_enemy_013",
+        "castle_enemy_014",
+        "castle_enemy_015",
+        "castle_enemy_016",
+        "castle_enemy_017",
+        "castle_enemy_018",
+        "castle_enemy_019",
+        "castle_enemy_020"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_07",
+      "name": "Banquet Room",
+      "wing": "Great Hall",
+      "layout": "tables as background, open aisles",
+      "scenery": "candle flicker",
+      "enemy_pool": [
+        "castle_enemy_011",
+        "castle_enemy_012",
+        "castle_enemy_013",
+        "castle_enemy_014",
+        "castle_enemy_015",
+        "castle_enemy_016",
+        "castle_enemy_017",
+        "castle_enemy_018",
+        "castle_enemy_019",
+        "castle_enemy_020"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_08",
+      "name": "Grand Staircase",
+      "wing": "Great Hall",
+      "layout": "wide stepped platforms",
+      "scenery": "chandelier sway",
+      "enemy_pool": [
+        "castle_enemy_011",
+        "castle_enemy_012",
+        "castle_enemy_013",
+        "castle_enemy_014",
+        "castle_enemy_015",
+        "castle_enemy_016",
+        "castle_enemy_017",
+        "castle_enemy_018",
+        "castle_enemy_019",
+        "castle_enemy_020"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_09",
+      "name": "Hearth Chamber",
+      "wing": "Great Hall",
+      "layout": "central hearth backdrop",
+      "scenery": "warm ember particles",
+      "enemy_pool": [
+        "castle_enemy_011",
+        "castle_enemy_012",
+        "castle_enemy_013",
+        "castle_enemy_014",
+        "castle_enemy_015",
+        "castle_enemy_016",
+        "castle_enemy_017",
+        "castle_enemy_018",
+        "castle_enemy_019",
+        "castle_enemy_020"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_10",
+      "name": "Throne Antechamber",
+      "wing": "Great Hall",
+      "layout": "symmetrical arena",
+      "scenery": "banner animation",
+      "enemy_pool": [
+        "castle_enemy_011",
+        "castle_enemy_012",
+        "castle_enemy_013",
+        "castle_enemy_014",
+        "castle_enemy_015",
+        "castle_enemy_016",
+        "castle_enemy_017",
+        "castle_enemy_018",
+        "castle_enemy_019",
+        "castle_enemy_020"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": "castle_boss_02"
+    },
+    {
+      "id": "castle_stage_11",
+      "name": "West Archive",
+      "wing": "Library",
+      "layout": "low shelves and ramps",
+      "scenery": "floating pages",
+      "enemy_pool": [
+        "castle_enemy_021",
+        "castle_enemy_022",
+        "castle_enemy_023",
+        "castle_enemy_024",
+        "castle_enemy_025",
+        "castle_enemy_026",
+        "castle_enemy_027",
+        "castle_enemy_028",
+        "castle_enemy_029",
+        "castle_enemy_030"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_12",
+      "name": "Cartography Hall",
+      "wing": "Library",
+      "layout": "tiered platforms",
+      "scenery": "animated maps",
+      "enemy_pool": [
+        "castle_enemy_021",
+        "castle_enemy_022",
+        "castle_enemy_023",
+        "castle_enemy_024",
+        "castle_enemy_025",
+        "castle_enemy_026",
+        "castle_enemy_027",
+        "castle_enemy_028",
+        "castle_enemy_029",
+        "castle_enemy_030"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_13",
+      "name": "Hidden Reading Room",
+      "wing": "Library",
+      "layout": "short branching route",
+      "scenery": "sliding scenic bookcases",
+      "enemy_pool": [
+        "castle_enemy_021",
+        "castle_enemy_022",
+        "castle_enemy_023",
+        "castle_enemy_024",
+        "castle_enemy_025",
+        "castle_enemy_026",
+        "castle_enemy_027",
+        "castle_enemy_028",
+        "castle_enemy_029",
+        "castle_enemy_030"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_14",
+      "name": "Astral Archive",
+      "wing": "Library",
+      "layout": "wide central floor",
+      "scenery": "orbiting glyphs",
+      "enemy_pool": [
+        "castle_enemy_021",
+        "castle_enemy_022",
+        "castle_enemy_023",
+        "castle_enemy_024",
+        "castle_enemy_025",
+        "castle_enemy_026",
+        "castle_enemy_027",
+        "castle_enemy_028",
+        "castle_enemy_029",
+        "castle_enemy_030"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_15",
+      "name": "Grand Library",
+      "wing": "Library",
+      "layout": "tall backdrop and open arena",
+      "scenery": "turning books and light",
+      "enemy_pool": [
+        "castle_enemy_021",
+        "castle_enemy_022",
+        "castle_enemy_023",
+        "castle_enemy_024",
+        "castle_enemy_025",
+        "castle_enemy_026",
+        "castle_enemy_027",
+        "castle_enemy_028",
+        "castle_enemy_029",
+        "castle_enemy_030"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": "castle_boss_03"
+    },
+    {
+      "id": "castle_stage_16",
+      "name": "Workshop Entrance",
+      "wing": "Foundry",
+      "layout": "flat factory lane",
+      "scenery": "moving gears behind playfield",
+      "enemy_pool": [
+        "castle_enemy_031",
+        "castle_enemy_032",
+        "castle_enemy_033",
+        "castle_enemy_034",
+        "castle_enemy_035",
+        "castle_enemy_036",
+        "castle_enemy_037",
+        "castle_enemy_038",
+        "castle_enemy_039",
+        "castle_enemy_040"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_17",
+      "name": "Copper Walkway",
+      "wing": "Foundry",
+      "layout": "wide platforms with ramps",
+      "scenery": "steam vents with warning",
+      "enemy_pool": [
+        "castle_enemy_031",
+        "castle_enemy_032",
+        "castle_enemy_033",
+        "castle_enemy_034",
+        "castle_enemy_035",
+        "castle_enemy_036",
+        "castle_enemy_037",
+        "castle_enemy_038",
+        "castle_enemy_039",
+        "castle_enemy_040"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_18",
+      "name": "Clockwork Assembly",
+      "wing": "Foundry",
+      "layout": "two traversable levels",
+      "scenery": "conveyor scenery",
+      "enemy_pool": [
+        "castle_enemy_031",
+        "castle_enemy_032",
+        "castle_enemy_033",
+        "castle_enemy_034",
+        "castle_enemy_035",
+        "castle_enemy_036",
+        "castle_enemy_037",
+        "castle_enemy_038",
+        "castle_enemy_039",
+        "castle_enemy_040"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_19",
+      "name": "Crystal Furnace",
+      "wing": "Foundry",
+      "layout": "central safe floor",
+      "scenery": "color-changing light",
+      "enemy_pool": [
+        "castle_enemy_031",
+        "castle_enemy_032",
+        "castle_enemy_033",
+        "castle_enemy_034",
+        "castle_enemy_035",
+        "castle_enemy_036",
+        "castle_enemy_037",
+        "castle_enemy_038",
+        "castle_enemy_039",
+        "castle_enemy_040"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_20",
+      "name": "Great Forge",
+      "wing": "Foundry",
+      "layout": "large arena",
+      "scenery": "glowing machinery",
+      "enemy_pool": [
+        "castle_enemy_031",
+        "castle_enemy_032",
+        "castle_enemy_033",
+        "castle_enemy_034",
+        "castle_enemy_035",
+        "castle_enemy_036",
+        "castle_enemy_037",
+        "castle_enemy_038",
+        "castle_enemy_039",
+        "castle_enemy_040"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": "castle_boss_04"
+    },
+    {
+      "id": "castle_stage_21",
+      "name": "Spiral Tower",
+      "wing": "Observatory",
+      "layout": "ascending platforms",
+      "scenery": "cloud parallax",
+      "enemy_pool": [
+        "castle_enemy_041",
+        "castle_enemy_042",
+        "castle_enemy_043",
+        "castle_enemy_044",
+        "castle_enemy_045",
+        "castle_enemy_046",
+        "castle_enemy_047",
+        "castle_enemy_048",
+        "castle_enemy_049",
+        "castle_enemy_050"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_22",
+      "name": "Moon Balcony",
+      "wing": "Observatory",
+      "layout": "wide terrace",
+      "scenery": "moonlight",
+      "enemy_pool": [
+        "castle_enemy_041",
+        "castle_enemy_042",
+        "castle_enemy_043",
+        "castle_enemy_044",
+        "castle_enemy_045",
+        "castle_enemy_046",
+        "castle_enemy_047",
+        "castle_enemy_048",
+        "castle_enemy_049",
+        "castle_enemy_050"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_23",
+      "name": "Planetarium",
+      "wing": "Observatory",
+      "layout": "circular visual backdrop, flat floor",
+      "scenery": "orbiting scenery",
+      "enemy_pool": [
+        "castle_enemy_041",
+        "castle_enemy_042",
+        "castle_enemy_043",
+        "castle_enemy_044",
+        "castle_enemy_045",
+        "castle_enemy_046",
+        "castle_enemy_047",
+        "castle_enemy_048",
+        "castle_enemy_049",
+        "castle_enemy_050"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_24",
+      "name": "Star Bridge",
+      "wing": "Observatory",
+      "layout": "connected platforms",
+      "scenery": "constellation lighting",
+      "enemy_pool": [
+        "castle_enemy_041",
+        "castle_enemy_042",
+        "castle_enemy_043",
+        "castle_enemy_044",
+        "castle_enemy_045",
+        "castle_enemy_046",
+        "castle_enemy_047",
+        "castle_enemy_048",
+        "castle_enemy_049",
+        "castle_enemy_050"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_25",
+      "name": "Crown Observatory",
+      "wing": "Observatory",
+      "layout": "open finale arena",
+      "scenery": "moving celestial dome",
+      "enemy_pool": [
+        "castle_enemy_041",
+        "castle_enemy_042",
+        "castle_enemy_043",
+        "castle_enemy_044",
+        "castle_enemy_045",
+        "castle_enemy_046",
+        "castle_enemy_047",
+        "castle_enemy_048",
+        "castle_enemy_049",
+        "castle_enemy_050"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": "castle_boss_05"
+    },
+    {
+      "id": "castle_stage_26",
+      "name": "Treasury Door",
+      "wing": "Royal Vault",
+      "layout": "broad entry and ledges",
+      "scenery": "rotating locks",
+      "enemy_pool": [
+        "castle_enemy_051",
+        "castle_enemy_052",
+        "castle_enemy_053",
+        "castle_enemy_054",
+        "castle_enemy_055",
+        "castle_enemy_056",
+        "castle_enemy_057",
+        "castle_enemy_058",
+        "castle_enemy_059",
+        "castle_enemy_060"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_27",
+      "name": "Hall of Mirrors",
+      "wing": "Royal Vault",
+      "layout": "readable open floor",
+      "scenery": "reflection scenery",
+      "enemy_pool": [
+        "castle_enemy_051",
+        "castle_enemy_052",
+        "castle_enemy_053",
+        "castle_enemy_054",
+        "castle_enemy_055",
+        "castle_enemy_056",
+        "castle_enemy_057",
+        "castle_enemy_058",
+        "castle_enemy_059",
+        "castle_enemy_060"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_28",
+      "name": "Royal Treasury",
+      "wing": "Royal Vault",
+      "layout": "wide passage",
+      "scenery": "sparkling coins",
+      "enemy_pool": [
+        "castle_enemy_051",
+        "castle_enemy_052",
+        "castle_enemy_053",
+        "castle_enemy_054",
+        "castle_enemy_055",
+        "castle_enemy_056",
+        "castle_enemy_057",
+        "castle_enemy_058",
+        "castle_enemy_059",
+        "castle_enemy_060"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_29",
+      "name": "Hidden Royal Quarters",
+      "wing": "Royal Vault",
+      "layout": "branching rooms with checkpoints",
+      "scenery": "portrait and curtain animation",
+      "enemy_pool": [
+        "castle_enemy_051",
+        "castle_enemy_052",
+        "castle_enemy_053",
+        "castle_enemy_054",
+        "castle_enemy_055",
+        "castle_enemy_056",
+        "castle_enemy_057",
+        "castle_enemy_058",
+        "castle_enemy_059",
+        "castle_enemy_060"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": null
+    },
+    {
+      "id": "castle_stage_30",
+      "name": "The Slayer’s Throne",
+      "wing": "Royal Vault",
+      "layout": "large final arena",
+      "scenery": "castle lights and banners",
+      "enemy_pool": [
+        "castle_enemy_051",
+        "castle_enemy_052",
+        "castle_enemy_053",
+        "castle_enemy_054",
+        "castle_enemy_055",
+        "castle_enemy_056",
+        "castle_enemy_057",
+        "castle_enemy_058",
+        "castle_enemy_059",
+        "castle_enemy_060"
+      ],
+      "legacy_pool": "eligible existing adult/construct enemies only",
+      "boss_id": "castle_boss_06"
+    }
+  ],
+  "bosses": [
+    {
+      "id": "castle_boss_01",
+      "name": "The Iron Castellan",
+      "wing": "Gatehouse",
+      "role": "armored automaton",
+      "weapon": "gate shield and resonance hammer",
+      "pattern": "alternating shield light patterns and broad telegraphed sweeps"
+    },
+    {
+      "id": "castle_boss_02",
+      "name": "The Banquet Sovereign",
+      "wing": "Great Hall",
+      "role": "animated throne construct",
+      "weapon": "golden ceremonial scepter",
+      "pattern": "summons enchanted furniture and rotating light rings"
+    },
+    {
+      "id": "castle_boss_03",
+      "name": "The Living Atlas",
+      "wing": "Library",
+      "role": "floating magical book construct",
+      "weapon": "orbiting pages",
+      "pattern": "constellation puzzles and telegraphed page waves"
+    },
+    {
+      "id": "castle_boss_04",
+      "name": "The Furnace Regent",
+      "wing": "Foundry",
+      "role": "giant clockwork construct",
+      "weapon": "forge wheel",
+      "pattern": "gear patterns, steam cues and exposed mechanical core"
+    },
+    {
+      "id": "castle_boss_05",
+      "name": "The Eclipse Architect",
+      "wing": "Observatory",
+      "role": "astral construct",
+      "weapon": "orbital staff",
+      "pattern": "alternating sun and moon patterns with recovery intervals"
+    },
+    {
+      "id": "castle_boss_06",
+      "name": "The Hollow Crown",
+      "wing": "Royal Vault",
+      "role": "cursed royal armor construct",
+      "weapon": "crown and spectral scepter",
+      "pattern": "mirror illusions, clockwork waves and a final core power-down"
+    }
+  ],
+  "weapons": [
+    {
+      "id": "castle_weapon_01",
+      "name": "Gatebreaker",
+      "category": "fantasy hammer",
+      "attack": "heavy charged arc",
+      "visual": "bronze hammer and shield motif",
+      "unlock_stage": "castle_stage_02"
+    },
+    {
+      "id": "castle_weapon_02",
+      "name": "Banner Blade",
+      "category": "ceremonial sword",
+      "attack": "quick combo and recovery",
+      "visual": "red cloth tassel",
+      "unlock_stage": "castle_stage_05"
+    },
+    {
+      "id": "castle_weapon_03",
+      "name": "Silver Tray",
+      "category": "fantasy shield",
+      "attack": "parry and rebound",
+      "visual": "polished silver platter",
+      "unlock_stage": "castle_stage_07"
+    },
+    {
+      "id": "castle_weapon_04",
+      "name": "Hearth Lantern",
+      "category": "magic tool",
+      "attack": "warm light pulse",
+      "visual": "amber lantern",
+      "unlock_stage": "castle_stage_10"
+    },
+    {
+      "id": "castle_weapon_05",
+      "name": "Quillstorm",
+      "category": "magic wand",
+      "attack": "fan of ink-like projectiles",
+      "visual": "silver quill",
+      "unlock_stage": "castle_stage_12"
+    },
+    {
+      "id": "castle_weapon_06",
+      "name": "Atlas Compass",
+      "category": "magic staff",
+      "attack": "rotating energy arc",
+      "visual": "brass compass",
+      "unlock_stage": "castle_stage_15"
+    },
+    {
+      "id": "castle_weapon_07",
+      "name": "Gearwheel",
+      "category": "fantasy mechanical disc",
+      "attack": "spinning return attack",
+      "visual": "copper toothed wheel",
+      "unlock_stage": "castle_stage_17"
+    },
+    {
+      "id": "castle_weapon_08",
+      "name": "Forge Gauntlets",
+      "category": "fantasy gloves",
+      "attack": "short combo and spark burst",
+      "visual": "iron gloves",
+      "unlock_stage": "castle_stage_20"
+    },
+    {
+      "id": "castle_weapon_09",
+      "name": "Moon Prism",
+      "category": "magic focus",
+      "attack": "paired light bolts",
+      "visual": "silver crystal",
+      "unlock_stage": "castle_stage_22"
+    },
+    {
+      "id": "castle_weapon_10",
+      "name": "Orrery Staff",
+      "category": "magic staff",
+      "attack": "orbiting light spheres",
+      "visual": "miniature planetary rings",
+      "unlock_stage": "castle_stage_25"
+    },
+    {
+      "id": "castle_weapon_11",
+      "name": "Vault Key",
+      "category": "fantasy mace",
+      "attack": "charged magical pulse",
+      "visual": "oversized gold key",
+      "unlock_stage": "castle_stage_27"
+    },
+    {
+      "id": "castle_weapon_12",
+      "name": "Hollow Crown Scepter",
+      "category": "magic staff",
+      "attack": "alternating gold and violet waves",
+      "visual": "floating crown",
+      "unlock_stage": "castle_stage_30"
+    }
+  ]
+}

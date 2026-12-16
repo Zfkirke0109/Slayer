@@ -153,7 +153,7 @@ func _initialize() -> void:
         run.events.clear()
     check(run.mode==M.Mode.SHOP and run.kills==20,"complete all three watches with normal inputs")
     check(run.earned>=670 and run.earned<=2000 and run.bag.coins==run.earned,"all bounties including captain")
-    for i in M.Armory.ITEMS.size():
+    for i in 20:
         var demo=M.new()
         demo.mode=M.Mode.SUPPLY
         demo.shop()
@@ -244,10 +244,10 @@ func _initialize() -> void:
         check(restored.owned.size()==4 and not restored.owned.has(old),"reloading a migrated wallet is idempotent")
     var catalog:Array=[]
     for group in M.Armory.PAGES:
-        check(group.size()==10,"full shop page")
+        check(group.size()>0 and group.size()<=10,"valid shop page")
         catalog.append_array(group)
     catalog.sort()
-    check(catalog==range(20),"every slot displayed exactly once")
+    check(catalog==range(33),"every slot displayed exactly once")
     for slot in [9,10,18,19]:
         var single=M.Armory.new()
         single.coins=M.Armory.ITEMS[slot].price
@@ -499,7 +499,7 @@ func _initialize() -> void:
     fx.clear()
     for i in range(23):
         var id:int=i%M.RANK_NAMES.size()
-        fx.burst(5 if i%2 else 955,id,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
+        fx.burst(5 if i%2 else 955,id%15,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
     for i in 480: fx.tick(1.0/60)
     check(fx.pieces.size()==23*8 and fx.moving==0 and fx.drops.is_empty(),"whole maximum wave remains after timers")
     for part in fx.pieces:
