@@ -75,8 +75,8 @@ func play_laps(start:int,laps:int) -> void:
             expect(m.mode==Model.Mode.PLAY and m.power>=power and m.score==score and m.bag.coins==coins,"continuous run")
             expect(m.tempo==Model.pace_bonus(n+1),"continuous difficulty")
         expect(maps.size()==54 and expected_maps.all(func(t):return maps.has(t)),"all 54 maps")
-        expect(bosses.size()==28 and bosses.has(66),"27 combat bosses plus one clock challenge")
-        expect(seen.size()==149 and range(149).all(func(id):return seen.has(id)),"all 149 profiles")
+        expect(bosses.size()==29 and bosses.has(66),"28 combat bosses plus one clock challenge")
+        expect(seen.size()==155 and range(155).all(func(id):return seen.has(id)),"all 155 profiles")
         print("Start ",start+1,", lap ",lap+1,": ",maps.size()," maps / ",seen.size()," profiles / ",bosses.size()," encounters / next round ",m.stage+1)
     if laps>=2:
         for group in Model.Gear.TIERS:
@@ -96,7 +96,7 @@ func _initialize() -> void:
             run.start_stage(n)
             for id in run.trip.lineup:
                 if id>=25: registered[id]=true
-        expect(registered.size()==124,"all expansion entries guaranteed from start "+str(start))
+        expect(registered.size()==130,"all expansion entries guaranteed from start "+str(start))
         expect(first==run.stage_title(54),"rotation closes")
         run.start_stage(999999)
         var maps:={}

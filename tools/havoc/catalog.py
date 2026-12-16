@@ -40,7 +40,13 @@ extras=[
  ('Eagle Scout','Ember Talon','Talon Dive','Copper glider','dive','wings'),
  ('Eagle Scout','Gale Crest','Sky Split','Cloud staff','fan','crest'),
  ('Eagle Scout','Peregrine','Falcon Feint','Merit pennant','blink','plume'),
- ('Eagle Scout','Northstar','Polar Light','Brass sextant','ray','star')]
+ ('Eagle Scout','Northstar','Polar Light','Brass sextant','ray','star'),
+ ('Senior Patrol Leader','Cal Knox','Roll Call','Twin pennant','rally','colors'),
+ ('Assistant Senior Patrol Leader','Drew Beacon','Double Time','Signal bugle','flash','bugle'),
+ ('Assistant Patrol Leader','Jay Birch','Ridge Guard','Birch badge','guard','badge'),
+ ('Assistant Patrol Leader','Robin Rush','Switchback','Swallowtail flag','dodge','swallow'),
+ ('Scribe','Eli Finch','Red Ink','Field journal','mark','notebook'),
+ ('Scribe','Silas Quill','The Final Draft','Royal ledger','ledger','quill')]
 moves="""bell fan lunge combo slow leap slide scatter smash sweep chain frost still santa
 jab ricochet flash arc bash pair ray guard mark blink eight spin dark turn
 speed cone triple sky dodge cork timer mirror rally ghost midnight dive toast clock
@@ -76,11 +82,11 @@ for i,a in enumerate(holiday+castle['enemies']+castle['bosses']):
         if n-42 in [5,12,17,23,27+0,63] and mat=='metal':mat='wood'
     add(a['id'],a['name'],a.get('style',a['role']),a['weapon'],a.get('attack',['Portcullis','Royal Feast','Star Chart','Steam Lock','Syzygy','False Throne'][i%6]),mat,moves[i],motifs[i],a['role']=='boss' or n>102)
 for i,(role,name,attack,prop,move,motif) in enumerate(extras):
-    add('blackthorn_%02d'%(i+1),name,role,prop,attack,'adult' if i//4==2 else 'scout',move,motif)
-assert len(actors)==124 and len(set(a['id'] for a in actors))==124
+    add('blackthorn_%02d'%(i+1),name,role,prop,attack,'adult' if i//4==2 else 'scout',move,motif,boss=move=='ledger')
+assert len(actors)==130 and len(set(a['id'] for a in actors))==130
 assert len(motifs)==len(moves)==108
-weapons=[dict(key='chainsaw',name='Briar Chainsaw',price=9600,bonus=1,reach=95,delay=.17,perk='Hold CUT for a roaring combo',unlock=0)]
-for a,(bonus,reach,delay) in zip(castle['weapons'],[(4,102,.52),(2,111,.22),(2,82,.32),(2,142,.4),(1,184,.36),(2,134,.35),(2,169,.41),(1,77,.15),(2,185,.37),(2,141,.35),(4,116,.5),(3,192,.39)]):
+weapons=[dict(key='chainsaw',name='Briar Chainsaw',price=15750,bonus=2,reach=100,delay=.18,perk='Hold CUT for a roaring combo',unlock=0)]
+for a,(bonus,reach,delay) in zip(castle['weapons'],[(8,107,.48),(4,117,.23),(4,92,.29),(5,142,.37),(2,184,.41),(5,134,.35),(5,169,.39),(2,82,.18),(3,185,.41),(6,141,.37),(10,120,.48),(8,192,.36)]):
     weapons.append(dict(key=a['id'],name=a['name'],bonus=bonus,reach=reach,delay=delay,price=0,perk=a['attack'].capitalize(),unlock=int(a['unlock_stage'][-2:])))
 if __name__=='__main__':
     with (GAME/'scripts'/'havoc_data.gd').open('w') as out:

@@ -58,6 +58,8 @@ func run() -> void:
     var screens:=0
     for n in 55:
         check(m.stage==n and m.mode==M.Mode.PLAY,"continuous supply transition")
+        for frame_id in 42: game.sync_music(1.0/60)
+        check(game.music.stream==game.SCORE[(n/2)%2] and game.music.stream.loop,"rotating patrol song")
         var title:String=m.stage_title(n)
         var preview:String=m.stage_title(n+1)
         m.invuln=0
@@ -75,9 +77,12 @@ func run() -> void:
             m.spawn_in=0
             m.step(1.0/60,0)
             check(m.intro_left>0,"intro begins")
+            for frame_id in 42: game.sync_music(1.0/60)
+            if m.boss_profile!=M.Trip.CHERUB:
+                check(game.music.stream==game.SCORE[2] and game.music.stream.loop,"boss score")
             m.intro_left=1.6
             game.consume_events()
-            await frame("intro%02d"%(n+1) if n in [5,6,10,49,53] else "")
+            await frame("intro%02d"%(n+1) if n in [5,6,8,10,17,39,49,53] else "")
             tap(Vector2(845,488))
             check(m.intro_left==0,"skip")
             m.invuln=0
@@ -94,12 +99,16 @@ func run() -> void:
         game.consume_events()
         check(m.mode==M.Mode.SHOP,"round clear")
         game.focus_shop()
+        if n in [40,53]: await frame("shop%02d"%(n+1))
         tap(game.CONTINUE.get_center())
-        check(m.mode==M.Mode.SUPPLY,"unlimited even at 30 and 54")
-        if n in [2,10,29,53]: await frame("chest%02d"%(n+1))
-        tap(game.SUPPLIES[0].get_center())
+        if M.chest_at(n+1):
+            check(m.mode==M.Mode.SUPPLY,"chest after a scheduled clear")
+            if n in [2,9,28,39]: await frame("chest%02d"%(n+1))
+            tap(game.SUPPLIES[0].get_center())
+        else:
+            check(m.mode==M.Mode.PLAY,"skip directly to next round")
         check(preview==m.stage_title(m.stage),"next arena matches supply")
-    check(screens==28 and m.stage==55,"all intros and round 56")
+    check(screens==29 and m.stage==55,"all intros and round 56")
     tap(game.CONTROLS.pause.get_center())
     await frame("journal")
     DirAccess.remove_absolute(game.save_path)

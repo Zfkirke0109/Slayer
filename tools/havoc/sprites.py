@@ -34,7 +34,7 @@ def sprite(n,t):
     '467bce 295ab8 3e91be 2250a5 345cb6 35478d 438398 3a71ad 273d77 60bdc1 376ba8 1c4890 3f5477 2456be',
     '434060 894fa4 49526d 365681 9ebfca 37705d 614545 699ac2 464764 696199 2d3651 bf5434 632e56 f8eacd']
     if n<42: C='#'+palette[n//14].split()[n%14]
-    else: C='#'+('be753b c14c45 6d8395 408aae 855232 765fbb 49737b 973c42 66828a 8497af bdd5dc 935434 73b6c6 8d48a1 b64b2d c84055 b56c41 446894 bbaab1 c38735 5b4b9b 418576 9e4633 978db6 b07e3b 417375 ca9e6b 667694 bb3551 3c4581 a36d3f c66d3b 85533c 576079 9a3752 9e4934 b04d36 637784 4b98aa 80403b 929bd7 7e52ad 304899 94864c 4e9dbd 989fd4 45428c 82668e 946649 5156be dda93f 588689 8093b1 348762 279e94 8e4280 76304c b0883a 53567c 903750 a77347 a33c42 4767bf b44e38 665094 624684 286cb0 334e9d 186ea6 32819f 9b7851 7a944c a68044 92744a 864343 387361 356481 587c96 ac4737 536ba1 4b837d 5642a2').split()[n-42]
+    else: C='#'+('be753b c14c45 6d8395 408aae 855232 765fbb 49737b 973c42 66828a 8497af bdd5dc 935434 73b6c6 8d48a1 b64b2d c84055 b56c41 446894 bbaab1 c38735 5b4b9b 418576 9e4633 978db6 b07e3b 417375 ca9e6b 667694 bb3551 3c4581 a36d3f c66d3b 85533c 576079 9a3752 9e4934 b04d36 637784 4b98aa 80403b 929bd7 7e52ad 304899 94864c 4e9dbd 989fd4 45428c 82668e 946649 5156be dda93f 588689 8093b1 348762 279e94 8e4280 76304c b0883a 53567c 903750 a77347 a33c42 4767bf b44e38 665094 624684 286cb0 334e9d 186ea6 32819f 9b7851 7a944c a68044 92744a 864343 387361 356481 587c96 ac4737 536ba1 4b837d 5642a2 297253 294c92 9b5425 257c87 835099 832a4b').split()[n-42]
     A=[G,M,'#ff8361','#8af584','#f9e5a5','#9ad3ff'][n%6]
     if n in [0,1,2,5,108,109]: A='#ff5640' if n<10 else G
     if 14<=n<=27 or big:A=G
@@ -157,6 +157,16 @@ def sprite(n,t):
             if mat=='adult':poly(C,(x-9,v-7),(x-5,v-14),(x+5,v-14),(x+9,v-7))
         r(x-(12 if mat=='adult' else 8),v-6,x+12,v-4,W if k in ['santa','snow'] else B)
         star(x+2,v-8,3,A)
+        if k in ['colors','bugle','badge','swallow']:
+            for j in range({'colors':3,'bugle':2}.get(k,1)):
+                a0=x-7+j*4
+                l(G,1,(a0,v-9),(a0+1,v-7),(a0+3,v-9))
+        if k in ['quill','notebook']:
+            poly(W,(x-5,v-6),(x-19,v-11),(x-21,v-16),(x-13,v-14))
+            l(G,1,(x-15,v-12),(x-5,v-6))
+            layer(0)
+            for j in (0,6):d.ellipse((x+j-3,v-3,x+j+3,v+3),outline=I)
+            layer(1)
         if k in ['fox','bear','squirrel','otter','horns','horn']:
             for f in [-1,1]:
                 if k in ['bear','otter']:e(x+f*7,v-11,3,3,H)
@@ -208,7 +218,23 @@ def sprite(n,t):
     l(I,8,(x+5,y-5),(u,v));l(C,5,(x+5,y-5),(u,v));e(u,v,4,4,B);l(A,1,(u-2,v-2),(u+2,v-2))
     layer(7)
     u+=2
-    if k in ['cane','fork','vine','lamp','bell','snow','santa','regent','star','lantern','wings','horn','keys','angel','sunmoon','hollow','crown','fire','key','plume','ribbon','feather','flag','atlas','goblet','shield','banner','frost','moon','scope','crest','marshal','comet','otter','map','flames','tome']:
+    if k in ['colors','swallow']:
+        l(I,4,(u,v+13),(u,v-22));l(G,2,(u,v+13),(u,v-22))
+        for j in range(2 if k=='colors' else 1):
+            yy=v-21+j*10
+            poly(A if j==0 else W,(u,yy),(u+12,yy+int(2*stride)),(u+7,yy+4),(u+12,yy+9),(u,yy+8))
+    elif k in ['notebook','quill']:
+        r(u-7,v-11,u+7,v+6,B,G);r(u-5,v-10,u+5,v+4,W)
+        for j in range(4):l(I,1,(u-3,v+j*3-8),(u+2,v+j*3-8))
+        poly(A,(u+2,v+1),(u+6,v-14),(u+12,v-18),(u+10,v-9))
+        if k=='quill':star(u+6,v+3,4,G)
+    elif k=='badge':
+        poly(B,(u-8,v-8),(u,v-12),(u+8,v-8),(u+6,v+4),(u,v+10),(u-6,v+4))
+        star(u,v-2,7,G)
+    elif k=='bugle':
+        e(u,v,6,5,G);e(u,v,3,2,B)
+        poly(G,(u-7,v-4),(u+4,v-8),(u+10,v-14),(u+12,v-3),(u+6,v-5))
+    elif k in ['cane','fork','vine','lamp','bell','snow','santa','regent','star','lantern','wings','horn','keys','angel','sunmoon','hollow','crown','fire','key','plume','ribbon','feather','flag','atlas','goblet','shield','banner','frost','moon','scope','crest','marshal','comet','otter','map','flames','tome']:
         l(I,4,(u,v+15),(u,v-19));l(G if k!='cane' else W,2,(u,v+14),(u,v-19))
         if k in ['key','keys','regent']:
             e(u,v-18,6,6,G);e(u,v-18,3,3,I);r(u,v+8,u+6,v+12,G)
@@ -234,8 +260,8 @@ def sprite(n,t):
     return parts
 
 if __name__=='__main__':
-    fragments=Image.new('RGBA',(8*64*4,31*64))
-    for group in range(9):
+    fragments=Image.new('RGBA',(8*64*4,((len(actors)+3)//4)*64))
+    for group in range((len(actors)+13)//14):
         sheet=Image.new('RGBA',(20*64,14*64))
         for i in range(group*14,min(len(actors),group*14+14)):
             for t in range(20):

@@ -2,26 +2,26 @@ extends RefCounted
 ## Catalog order also indexes the painted item strip. Save stable keys across upgrades.
 const Data=preload("res://scripts/havoc_data.gd")
 const ITEMS = [
-    {"key":"sword", "name":"Knight Sword", "price":0, "bonus":0, "reach":96, "delay":.27, "perk":"Balanced three-hit combo"},
-    {"key":"dagger", "name":"Twin Fangs", "price":3000, "bonus":0, "reach":68, "delay":.14, "perk":"Double blades · rapid strikes"},
-    {"key":"axe", "name":"Battle Axe", "price":4500, "bonus":2, "reach":92, "delay":.44, "perk":"Heavy hits · extra knockback"},
-    {"key":"pike", "name":"Ember Pike", "price":5500, "bonus":1, "reach":153, "delay":.37, "perk":"Thrust through a whole line"},
-    {"key":"hammer", "name":"Quake Maul", "price":6500, "bonus":3, "reach":85, "delay":.53, "perk":"Finishers hit both sides"},
-    {"key":"scythe", "name":"Moon Scythe", "price":8000, "bonus":1, "reach":116, "delay":.34, "perk":"Sweep foes on both sides"},
-    {"key":"mower", "name":"Lawn Mower", "price":7500, "bonus":0, "reach":87, "delay":.12, "perk":"Hold CUT to mow at full speed"},
-    {"key":"saber", "name":"Light Saber", "price":11000, "bonus":1, "reach":122, "delay":.20, "perk":"Cut through incoming flares"},
-    {"key":"storm", "name":"Storm Blade", "price":13500, "bonus":2, "reach":110, "delay":.29, "perk":"Third hit sends a lightning wave"},
-    {"key":"spring", "name":"Spring Hammer", "price":2000, "bonus":2, "reach":101, "delay":.35, "perk":"Finishers bounce foes away"},
-    {"key":"claw", "name":"Alien Claw", "price":9000, "bonus":1, "reach":216, "delay":.39, "perk":"Retracts with a pull · plasma burst"},
-    {"key":"frost", "name":"Frost Bell", "price":5400, "bonus":1, "reach":119, "delay":.36, "perk":"Chills the patrol for 2 seconds"},
-    {"key":"sun", "name":"Sun Disc", "price":7400, "bonus":1, "reach":108, "delay":.31, "perk":"Orbit hits foes on both sides"},
-    {"key":"fang", "name":"Blood Fang", "price":8400, "bonus":1, "reach":88, "delay":.24, "perk":"Finishers heal on a knockout"},
-    {"key":"star", "name":"Starfall", "price":10500, "bonus":2, "reach":98, "delay":.34, "perk":"Third hit deals double damage"},
-    {"key":"hook", "name":"Void Hook", "price":6800, "bonus":1, "reach":174, "delay":.35, "perk":"Pull scouts into your combo"},
-    {"key":"parasol", "name":"Iron Parasol", "price":12200, "bonus":1, "reach":102, "delay":.32, "perk":"Blocks waves and flares on swing"},
-    {"key":"ram", "name":"Meteor Ram", "price":14500, "bonus":2, "reach":106, "delay":.38, "perk":"Dash through foes to deal damage"},
-    {"key":"prism", "name":"Prism Fan", "price":2000, "bonus":1, "reach":101, "delay":.27, "perk":"Fast strikes · extended stun"},
-    {"key":"comet", "name":"Void Comet", "price":9000, "bonus":1, "reach":216, "delay":.39, "perk":"Third strike bursts in a wide arc"}
+    {"key":"sword", "name":"Knight Sword", "price":0, "bonus":0, "reach":96, "delay":.30, "perk":"Balanced three-hit combo"},
+    {"key":"dagger", "name":"Twin Fangs", "price":3800, "bonus":0, "reach":68, "delay":.19, "perk":"Double blades · rapid strikes"},
+    {"key":"axe", "name":"Battle Axe", "price":5400, "bonus":2, "reach":92, "delay":.47, "perk":"Heavy hits · extra knockback"},
+    {"key":"pike", "name":"Ember Pike", "price":6800, "bonus":1, "reach":153, "delay":.42, "perk":"Thrust through a whole line"},
+    {"key":"hammer", "name":"Quake Maul", "price":9800, "bonus":6, "reach":85, "delay":.49, "perk":"Finishers hit both sides"},
+    {"key":"scythe", "name":"Moon Scythe", "price":10400, "bonus":2, "reach":116, "delay":.38, "perk":"Sweep foes on both sides"},
+    {"key":"mower", "name":"Lawn Mower", "price":7500, "bonus":0, "reach":87, "delay":.15, "perk":"Hold CUT to mow at full speed"},
+    {"key":"saber", "name":"Light Saber", "price":14000, "bonus":2, "reach":122, "delay":.23, "perk":"Cut through incoming flares"},
+    {"key":"storm", "name":"Storm Blade", "price":17200, "bonus":5, "reach":110, "delay":.30, "perk":"Third hit sends a lightning wave"},
+    {"key":"spring", "name":"Spring Hammer", "price":3900, "bonus":1, "reach":101, "delay":.40, "perk":"Finishers bounce foes away"},
+    {"key":"claw", "name":"Alien Claw", "price":11200, "bonus":2, "reach":216, "delay":.39, "perk":"Retracts with a pull · plasma burst"},
+    {"key":"frost", "name":"Frost Bell", "price":6900, "bonus":1, "reach":119, "delay":.39, "perk":"Chills the patrol for 2 seconds"},
+    {"key":"sun", "name":"Sun Disc", "price":9900, "bonus":2, "reach":108, "delay":.34, "perk":"Orbit hits foes on both sides"},
+    {"key":"fang", "name":"Blood Fang", "price":11300, "bonus":2, "reach":88, "delay":.27, "perk":"Finishers heal on a knockout"},
+    {"key":"star", "name":"Starfall", "price":17800, "bonus":5, "reach":98, "delay":.35, "perk":"Third hit deals double damage"},
+    {"key":"hook", "name":"Void Hook", "price":8500, "bonus":2, "reach":174, "delay":.35, "perk":"Pull scouts into your combo"},
+    {"key":"parasol", "name":"Iron Parasol", "price":15400, "bonus":3, "reach":102, "delay":.34, "perk":"Blocks waves and flares on swing"},
+    {"key":"ram", "name":"Meteor Ram", "price":19600, "bonus":7, "reach":106, "delay":.36, "perk":"Dash through foes to deal damage"},
+    {"key":"prism", "name":"Prism Fan", "price":4600, "bonus":1, "reach":101, "delay":.31, "perk":"Fast strikes · extended stun"},
+    {"key":"comet", "name":"Void Comet", "price":14600, "bonus":4, "reach":216, "delay":.39, "perk":"Third strike bursts in a wide arc"}
 ] + Data.ITEMS
 # Pages use stable catalog slots. Originals and their two offshoots share page two.
 const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16],[20,21,22,23,24,25,26],[27,28,29,30,31,32]]

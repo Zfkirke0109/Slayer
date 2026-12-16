@@ -66,8 +66,8 @@ func run_checks() -> void:
     game.queue_redraw()
     await process_frame
     await snap("guide")
-    tap(4,game.FLIP.get_center(),true)
-    check(game.boss_page and game.m.mode==Model.Mode.GUIDE,"second guide page")
+    tap(4,game.guide.tab_rect(1).get_center(),true)
+    check(game.guide.section==1 and game.m.mode==Model.Mode.GUIDE,"second guide page")
     await process_frame
     await snap("bosses")
     tap(4,Vector2(815,45),true)
@@ -76,7 +76,7 @@ func run_checks() -> void:
     check(game.m.mode==Model.Mode.PLAY and not game.music.stream_paused,"resume music and play")
     game.m.mode=Model.Mode.SUPPLY
     game.m.shop()
-    game.inventory.coins=16510
+    game.inventory.coins=18710
     game.inventory.owned=["sword"]
     game.inventory.equipped=0
     game.m.round_coins=458
@@ -84,14 +84,14 @@ func run_checks() -> void:
     check(game.music.volume_db==game.CAMP_DB,"quieter armory music")
     game.focus_shop()
     tap(4,Vector2(108,384),true)
-    check(game.selection==6 and game.inventory.coins==16510,"tap previews without purchase")
+    check(game.selection==6 and game.inventory.coins==18710,"tap previews without purchase")
     game.queue_redraw()
     await process_frame
     await snap("armory")
     tap(4,Vector2(760,380),true)
-    check(game.inventory.coins==9010 and game.inventory.equipped==6,"buy and equip mower")
+    check(game.inventory.coins==11210 and game.inventory.equipped==6,"buy and equip mower")
     tap(4,Vector2(760,380),true)
-    check(game.inventory.coins==9010,"duplicate tap is free")
+    check(game.inventory.coins==11210,"duplicate tap is free")
     tap(4,Vector2(541,44),true)
     check(game.selection==18 and game.page==1,"collector pair on page two")
     check(game.shop_view.title_for(18)=="Silicone Dildo" and game.shop_view.title_for(19)=="G'lorp","original labels")
@@ -102,7 +102,7 @@ func run_checks() -> void:
             check(game.selection==item,"armory grid selects the matching slot")
             if slot in [0,1,9]: game.shop_key(KEY_T)
             await process_frame
-            check(game.inventory.coins==9010,"previews never debit")
+            check(game.inventory.coins==11210,"previews never debit")
         game.shop_key(KEY_E)
     tap(4,Vector2(414,139),true)
     check(game.selection==19 and game.page==1,"preview G'lorp")
@@ -112,7 +112,7 @@ func run_checks() -> void:
     await snap("second-page")
     tap(5,Vector2(759,235),true)
     for frame in 17: await physics_frame
-    check(game.shop_view.chain==1 and game.inventory.coins==9010 and game.m.mode==Model.Mode.SHOP,"play a trial before buying")
+    check(game.shop_view.chain==1 and game.inventory.coins==11210 and game.m.mode==Model.Mode.SHOP,"play a trial before buying")
     await snap("gong")
     tap(4,Vector2(415,216),true)
     check(game.selection==10 and game.shop_view.chain==0,"separate claw selection")
@@ -158,6 +158,11 @@ func run_checks() -> void:
     game.m.chain_time=1
     game.knockout.clear() # Isolate arena retention from earlier nonlethal impacts.
     var victim=game.m.spawn(0,-1,11)
+    # The round 12 veteran takes a setup hit before the finishing swing.
+    check(victim.hp==7,"round 12 cannot be one-shot with a claw")
+    game.m.deal_hit(victim,game.m.power+game.inventory.item().bonus)
+    game.consume_events()
+    check(victim.hp==3 and game.m.kills==0,"setup hit leaves a finisher")
     victim.x=game.m.x+150
     game.m.attack()
     for frame in 13: await physics_frame
@@ -237,7 +242,7 @@ func run_checks() -> void:
     check(game.m.bag.coins==wallet and game.m.bag.equipped==10,"retry keeps purchases")
     var loaded=ConfigFile.new()
     check(loaded.load(game.save_path)==OK and loaded.get_value("shop","coins")==wallet and loaded.get_value("shop","equipped")=="claw","persist the transaction")
-    game.inventory.coins=11000
+    game.inventory.coins=19200
     game.m.mode=Model.Mode.SUPPLY
     game.m.shop()
     game.focus_shop()
@@ -277,6 +282,10 @@ func run_checks() -> void:
         balance+=game.pickups[i].amount
         if i>0: check(game.pickups[i].p.y<=game.pickups[i-1].p.y-28,"stack simultaneous rewards")
     check(game.inventory.coins==balance,"multi-hit pickups match saved total")
+    check(game.pending_wallet and game.hitstop<=0,"no inline wallet write or group freeze")
+    for tick in 16: await physics_frame
+    var grouped=ConfigFile.new()
+    check(not game.pending_wallet and grouped.load(game.save_path)==OK and grouped.get_value("shop","coins")==balance,"grouped payouts saved together")
     await process_frame
     await snap("payouts")
     check(not game.cabinet_active(),"standard patrol presentation")

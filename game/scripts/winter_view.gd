@@ -20,16 +20,12 @@ const CLOSE=Rect2(733,23,192,49)
 const START=Rect2(613,446,301,63)
 const PREV=Rect2(354,446,63,63)
 const NEXT=Rect2(525,446,63,63)
-const LIST=["Christmas","Hanukkah","New Year","Gatehouse","Great Hall","Library","Foundry","Observatory","Royal Vault","Blackthorn"]
 var sheets:Dictionary={}
 var terrain:Texture2D
 var terrain_idx:=-1
 var route:=1
 var pick:=0
 var replay:=0
-var book:=false
-var section:=0
-var leaf:=0
 var reactions:Array=[]
 var palette:=[GOLD,TEAL,Color("#ff8764"),VIOLET,Color("#aff984"),Color("#88cfff")]
 var beat:=-1
@@ -189,7 +185,8 @@ func intro(h) -> void:
         var frame:=int(time*9)%8 if time<1.5 else 8+mini(7,int((time-1.5)*7))
         if a.move=="turn": frame=int(2*time+time*time*2)%16
         actor(h,id,frame,Vector2(px,py),-1,2.44)
-        F.center(h,480,56,925,a.name.to_upper(),29,GOLD)
+        F.center(h,480,56,925,("SCRIBE   /   " if id==Endless.SCRIBE else "")+a.name.to_upper(),29,GOLD)
+        if m.in_court: h.words(25,520,m.location_name().to_upper(),16,GOLD,true)
         F.center(h,480,448,898,a.attack,26,W)
         F.center(h,480,482,898,"Run to the six seals before midnight" if id==66 else a.weapon,18,TEAL)
     h.words(755,520,"TAP TO SKIP   ›",16,GOLD,true)
@@ -258,17 +255,17 @@ func enemy_gear(h,e) -> void:
         F.center(h,x,y+16,w,label,13,GOLD if active else TEAL)
     if e.haste>0: h.draw_arc(p,36,0,TAU,20,TEAL,2)
 
-func react(h,e:Array,variant:int) -> void:
+func react(h,e:Array,variant:int,audible:=true) -> void:
     var id:int=e[4]
     if h.effects==0 or not T.valid(id): return
     var mat:=T.material(id)
     var px:float=e[1]
     if mat in ["adult","spirit","relic"] or h.effects==1:
-        reactions.append({"id":id,"x":px,"face":e[5],"dir":e[6],"age":0.0,"life":1.26,"style":variant})
+        reactions.append({"id":id,"x":px,"face":e[5],"dir":e[6],"age":0.0,"life":1.26,"style":variant%3})
     if mat in ["wood","metal","scout"]:
         var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
         h.knockout.burst(px,id,e[5],sz,e[6],e[7],e[8],h.rng,variant)
-        h.cue("splat" if mat=="scout" else "smash")
+        if audible: h.cue("splat" if mat=="scout" else "smash")
     else:
         h.sparks(px,40,18,TEAL if mat=="spirit" else GOLD)
 
@@ -296,7 +293,6 @@ func paint_reactions(h) -> void:
 func open(h,r:int=-1) -> void:
     h.release_inputs()
     h.m.mode=h.Model.Mode.ROUTES
-    book=false
     choose(h,h.m.trip.route if r<0 else r)
     h.sync_music(0)
 
@@ -314,12 +310,7 @@ func row(i:int) -> Rect2:
     return Rect2(28,97+i*60,278,52)
 
 func change(h,dir:int) -> void:
-    if book:
-        leaf+=dir
-        if leaf<0 or leaf>=pages():
-            section=posmod(section+dir,LIST.size())
-            leaf=0 if dir>0 else pages()-1
-    elif route==0:
+    if route==0:
         pick=posmod(pick+dir,Endless.ORDER.size())
     elif route==5:
         replay=posmod(replay+dir,mini(30,h.inventory.keep_record+1))
@@ -338,17 +329,9 @@ func start(h) -> void:
 
 func tap(h,p:Vector2) -> void:
     if CLOSE.has_point(p):
-        if book: book=false
-        else:
-            h.m.mode=h.Model.Mode.PAUSE
-            h.overlay_choice=0
-    elif ARCHIVE.has_point(p): book=not book
-    elif book:
-        if Rect2(25,466,173,54).has_point(p):change(h,-1)
-        elif Rect2(762,466,173,54).has_point(p):change(h,1)
-        elif Rect2(245,466,470,54).has_point(p):
-            section=(section+1)%LIST.size()
-            leaf=0
+        h.m.mode=h.Model.Mode.PAUSE
+        h.overlay_choice=0
+    elif ARCHIVE.has_point(p): h.guide.open(h)
     elif START.has_point(p): start(h)
     elif PREV.has_point(p): change(h,-1)
     elif NEXT.has_point(p): change(h,1)
@@ -363,62 +346,18 @@ func tap(h,p:Vector2) -> void:
 func key(h,k:int) -> void:
     match k:
         KEY_ESCAPE,KEY_P,KEY_BACKSPACE: tap(h,CLOSE.get_center())
-        KEY_G,KEY_TAB: book=not book
-        KEY_UP,KEY_DOWN:
-            var dir:=1 if k==KEY_DOWN else -1
-            if book:
-                section=posmod(section+dir,LIST.size())
-                leaf=0
-            else: choose(h,route+dir)
+        KEY_G,KEY_TAB: h.guide.open(h)
+        KEY_UP,KEY_DOWN: choose(h,route+(1 if k==KEY_DOWN else -1))
         KEY_LEFT,KEY_Q: change(h,-1)
         KEY_RIGHT,KEY_E: change(h,1)
-        KEY_ENTER,KEY_SPACE:
-            if book: change(h,1)
-            else: start(h)
+        KEY_ENTER,KEY_SPACE: start(h)
         KEY_R: tap(h,Vector2(512,387))
-
-func pages() -> int:
-    return 4 if section<3 or section==9 else 3
-
-func guide(h) -> void:
-    var first:int=25+section*14 if section<3 else (133 if section==9 else 67+(section-3)*10)
-    var group:Array=range(first,first+(14 if section<3 else (16 if section==9 else 10)))
-    if section in range(3,9): group.append(127+section-3)
-    for i in 4:
-        var slot:=leaf*4+i
-        if slot>=group.size(): break
-        var id:int=group[slot]
-        var a:=T.entry(id)
-        var x:int=26+460*(i%2)
-        var y:int=94+181*(i/2)
-        var tone:=GOLD if a.kind==3 else TEAL
-        h.box(Rect2(x,y,447,168),CARD,EDGE)
-        h.draw_rect(Rect2(x,y,4,168),tone)
-        var frame:=int(h.local_time*8+i*3)%20
-        actor(h,id,frame if not h.reduced else 0,Vector2(x+73,y+143),1,1.19)
-        var title:String=a.name.trim_prefix("Baby New Year — ")
-        h.words(x+145,y+36,title,20 if title.length()<23 else 17,W,true,297)
-        h.words(x+145,y+61,("BOSS   /   " if a.kind==3 else "")+("Clock challenge" if id==66 else a.role),14,tone,true,298)
-        h.words(x+145,y+90,a.attack,17,GOLD,true,298)
-        h.words(x+145,y+114,"Hourglass staff" if id==66 else a.weapon,14,W,false,298)
-        var status:="Available"
-        if section in range(3,9):
-            var req:int=(section-3)*5+mini(4,slot/2)
-            if h.inventory.endless_record<T.KEEP_AT or req>h.inventory.keep_record: status="Watch open   /   Keep %02d locked"%(req+1)
-        elif section<3 and slot>=10:status="Round %02d"%T.MILESTONES[slot-10]
-        h.words(x+145,y+145,status,14,TEAL,true)
-    h.button(Rect2(25,466,173,54),"‹   Previous")
-    h.button(Rect2(245,466,470,54),LIST[section]+"     ·     %d / %d"%[leaf+1,pages()])
-    h.button(Rect2(762,466,173,54),"Next   ›")
 
 func menu(h) -> void:
     h.draw_rect(Rect2(0,0,960,540),BG)
-    h.words(29,56,"Winter field guide" if book else "Choose a campaign",32,W,true)
-    h.button(ARCHIVE,"Campaigns" if book else "Winter guide")
+    h.words(29,56,"Choose a campaign",32,W,true)
+    h.button(ARCHIVE,"Field guide")
     h.button(CLOSE,"‹   Back")
-    if book:
-        guide(h)
-        return
     for i in 7: h.button(row(i),T.ROUTES[i],i==route)
     var options:=T.maps(route)
     var idx:=T.location(route,replay,pick)
@@ -428,7 +367,7 @@ func menu(h) -> void:
         var ground:int=Endless.arena(pick) if route==0 else replay%9
         h.draw_texture_rect(h.GROUNDS[ground],clip,false)
     h.draw_rect(Rect2(345,258,570,74),Color("#0c2028ed"))
-    var title:String=D.LEVELS[idx].name if idx>=0 else ("16 new scouts" if route==6 else "The Hollow Bell")
+    var title:String=D.LEVELS[idx].name if idx>=0 else ("22 Blackthorn profiles" if route==6 else "The Hollow Bell")
     if route==0: title=Endless.title(pick,h.Model.NAMES)
     h.words(362,287,title,22,W,true)
     h.words(362,315,T.ROUTES[route].to_upper()+"    /    "+("ALL MAPS    /    UNLIMITED ROUNDS" if route==0 else "ROUND %02d OF 30"%(replay+1)),15,TEAL,true)
@@ -440,7 +379,7 @@ func menu(h) -> void:
         if opponent>=0: note="First encounter   ·   "+Endless.boss_name(opponent)
     elif locked: note="Clear 35 endless rounds   ·   Best %d / 35"%h.inventory.endless_record
     elif route==5: note=D.LEVELS[idx].wing+"   /   Cleared %d of 30"%h.inventory.keep_record
-    elif route==6: note="Cubs, Boy Scouts, adult leaders and Eagles"
+    elif route==6: note="Patrol officers   /   Bosses 10, 20, 30"
     elif route>0: note="Tap to change round   ·   %02d    /    Bosses 6, 12, 21, 30"%(replay+1)
     h.box(Rect2(345,350,570,64),CARD,EDGE)
     F.center(h,630,389,557,note,18,TEAL)

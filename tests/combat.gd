@@ -196,10 +196,10 @@ func _initialize() -> void:
         gear_test.attack()
         gear_test.strike()
         match slot:
-            9: check(scout.hp==0,"spring hammer bonus")
+            9: check(scout.hp==1,"spring hammer leaves heavy patrols standing")
             11: check(scout.chill==2.0,"bell slow")
             13: check(gear_test.hp==5,"fang finisher heals")
-            14: check(scout.hp==-5,"starfall doubles final damage")
+            14: check(scout.hp==-11,"starfall doubles final damage")
             15: check(scout.x==gear_test.x+32,"hook pulls without crossing the player")
             16: check(gear_test.shots.is_empty(),"parasol clears waves")
     var perks=M.new()
@@ -218,9 +218,9 @@ func _initialize() -> void:
     perks.hp=2
     for k in 5: perks.deal_hit(perks.spawn(0,-1),99)
     check(perks.hp==3,"blood pact on every fifth knockout")
-    var old_prices=[0,30,45,55,65,80,75,110,135]
-    for index in old_prices.size():
-        check(M.Armory.ITEMS[index].price==100*old_prices[index],"100x price %d"%index)
+    var prices=[0,38,54,68,98,104,75,140,172,39,112,69,99,113,178,85,154,196,46,146]
+    for index in prices.size():
+        check(M.Armory.ITEMS[index].price==100*prices[index],"rebalanced price %d"%index)
     var legacy=ConfigFile.new()
     legacy.set_value("shop","coins",85)
     legacy.set_value("shop","owned",["sword","mower"])
@@ -321,7 +321,7 @@ func _initialize() -> void:
     infinite.start_stage(999999)
     check(infinite.wave.size()<=23 and infinite.arena==M.Endless.arena(999999%54),"millionth round bounded")
     var alien=M.new()
-    alien.bag.coins=9000
+    alien.bag.coins=11200
     alien.bag.purchase(10)
     alien.start_stage(0)
     alien.spawn_in=100
@@ -333,11 +333,11 @@ func _initialize() -> void:
     alien.strike()
     check(target.hp==19 and alien.eggs.is_empty(),"retracted reach")
     ticks(alien,11)
-    check(target.hp==16 and alien.eggs.size()==1,"one egg and one hit at extension")
+    check(target.hp==15 and alien.eggs.size()==1,"one egg and one hit at extension")
     ticks(alien,41)
-    check(target.hp==13 and alien.eggs.is_empty(),"egg bursts on the ground")
+    check(target.hp==12 and alien.eggs.is_empty(),"egg bursts on the ground")
     var dash_run=M.new()
-    dash_run.bag.coins=14500
+    dash_run.bag.coins=19600
     dash_run.bag.purchase(17)
     var ram_target=dash_run.spawn(3,-1)
     ram_target.x=dash_run.x+60
@@ -398,7 +398,7 @@ func _initialize() -> void:
         if number%54==4:
             for member in 17: check(mixed.has(member),"full roster muster")
         check(patrol.command_post==(patrol.boss_profile in M.Captains.LEADERS),"post only in adult encounters")
-    check(seen.size()==149 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
+    check(seen.size()==155 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
     check(cycle==M.Captains.ORDER+M.Captains.ORDER,"two rotations of ten unique bosses")
     check(M.Captains.CARDS.size()==10 and cycle.slice(0,10).filter(func(id):return id in M.Captains.LEADERS).size()==3,"three adult and seven scout bosses")
     for id in M.Captains.ORDER:

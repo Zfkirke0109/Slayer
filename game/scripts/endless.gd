@@ -24,6 +24,8 @@ const FIRST_HOLIDAY=25
 const FIRST_KEEP=67
 const FIRST_WING_BOSS=127
 const FIRST_BLACKTHORN=133
+const FIRST_OFFICER=149
+const SCRIBE=154
 
 static var by_id:=index_maps()
 
@@ -47,6 +49,7 @@ static func title(pos:int,names:Array) -> String:
     return Data.LEVELS[index].name if index>=0 else names[ORDER[pos]]
 
 static func boss(pos:int) -> int:
+    if ORDER[pos] is int and ORDER[pos]==7: return SCRIBE
     if pos<3*Captains.ORDER.size() and pos%3==2:
         return Captains.profile(pos)
     var area:=expansion(pos)
@@ -81,13 +84,14 @@ static func visitors(pos:int,lap:int) -> Array:
     var pair:=(pos+lap)%8
     ids.append(FIRST_BLACKTHORN+pair*2)
     ids.append(FIRST_BLACKTHORN+pair*2+1)
+    # Five rotating patrol officers, in addition to the two Blackthorn guests.
+    if pos%2: ids.append(FIRST_OFFICER+(pos/2+lap)%(SCRIBE-FIRST_OFFICER))
     return ids
 
 static func prepare(m) -> void:
     var pos:=position(m.stage,m.trip.offset)
     m.arena=arena(pos)
     m.boss_profile=boss(pos)
-    m.boss_index=Captains.ORDER.find(m.boss_profile)
     var roles:Array=[]
     var profiles:Array=m.trip.lineup
     profiles.clear()

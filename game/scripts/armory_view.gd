@@ -165,5 +165,14 @@ func paint(host) -> void:
     var enabled:bool=not using and not inventory.locked(selected) and (mine or affordable)
     host.box(host.BUY,AMBER if enabled else Color("#254144"),PAPER if host.overlay_choice==host.BUY_ACTION else Color("#69827c"))
     host.words(611,391,caption,19,INK if enabled else TEAL,true,306,HORIZONTAL_ALIGNMENT_CENTER)
-    host.button(host.CONTINUE,("Campaign complete  ›" if model.trip.route>0 and model.stage==29 else "Supply chest  ›") if model.shop_return==host.Model.Mode.SUPPLY else "Back to results",host.overlay_choice==host.CONTINUE_ACTION)
+    var action:="Back to results"
+    if model.shop_return==host.Model.Mode.SUPPLY:
+        action="Campaign complete  ›" if model.campaign_complete() else "Supply chest  ›"
+        if model.skip_chest():
+            action="Round %d  ›"%(model.stage+2)
+            var supply:int=model.stage+2
+            while not model.chest_at(supply): supply+=1
+            if model.trip.route==0 or supply<30:
+                host.words(610,431,"Next supply after round %d"%supply,15,TEAL,false,307,HORIZONTAL_ALIGNMENT_CENTER)
+    host.button(host.CONTINUE,action,host.overlay_choice==host.CONTINUE_ACTION)
     if host.save_error: host.words(32,533,"Could not save progress on this device.",15,AMBER)

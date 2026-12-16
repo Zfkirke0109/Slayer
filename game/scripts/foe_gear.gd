@@ -6,7 +6,7 @@ const TIERS=[[2,3,9,33],[4,7,11,34,35],[8,12,14,22,36],[24,29,31,37,38]]
 const START=[5,12,21,30]
 
 static func pick(route:int,stage:int,sequence:int,kind:int,profile:int) -> int:
-    if kind==3 or not profile in range(149) or profile==66: return -1
+    if kind==3 or profile<0 or profile>=25+Shop.Data.ACTORS.size() or profile==66: return -1
     var level:=stage+1+(12 if route==5 else 0)
     var tier:=-1
     for i in START.size():

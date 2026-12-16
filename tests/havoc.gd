@@ -17,7 +17,7 @@ func _initialize() -> void:
             var key:String=item.get("id",item.get("key",""))
             ok(key!="" and not keys.has(key),"nonunique ID "+key)
             keys[key]=true
-    ok(D.ACTORS.size()==124 and D.LEVELS.size()==45 and D.ITEMS.size()==13,"counts")
+    ok(D.ACTORS.size()==130 and D.LEVELS.size()==45 and D.ITEMS.size()==13,"counts")
     for i in 3:
         var season:Array=D.ACTORS.slice(14*i,14*i+14)
         ok(season.filter(func(a):return a.kind==3).size()==4,"boss count")
@@ -34,7 +34,7 @@ func _initialize() -> void:
         ok(m.to_chapter(r,0),"start chapter")
         for n in 30:
             if n>0: m.start_stage(n)
-            var expected:bool=n%5==4 if r==5 else (r!=6 and n+1 in T.MILESTONES)
+            var expected:bool=n%5==4 if r==5 else (n%10==9 if r==6 else n+1 in T.MILESTONES)
             ok((m.boss_profile>=0)==expected,"schedule %d/%d"%[r,n])
             if m.trip.map_index>=0:
                 stages[m.trip.map_index]=true
@@ -83,10 +83,10 @@ func _initialize() -> void:
             if r==5:
                 for row in D.ITEMS.slice(1):
                     ok(bag.owned.has(row.key)==(row.unlock<=n+1),"stage unlock")
-    for i in range(25,149): ok(seen.has(i),"unreachable actor "+str(i))
+    for i in range(25,155): ok(seen.has(i),"unreachable actor "+str(i))
     ok(stages.size()==45,"map rotation")
     for i in range(33,39): ok(equipment.has(i),"missing exclusive "+str(i))
-    for id in range(25,149):
+    for id in range(25,155):
         if id==66: continue
         var m=M.new()
         m.start_stage(0)

@@ -83,7 +83,6 @@ func reset(m) -> void:
         Endless.prepare(m)
         return
     m.boss_profile=-1
-    m.boss_index=-1
     lineup.clear()
     var count:=6+mini(8,n/3)
     if route==5:
@@ -95,6 +94,8 @@ func reset(m) -> void:
         if n%5==4: m.boss_profile=Endless.FIRST_WING_BOSS+n/5
     elif route==6:
         for i in count+2: lineup.append(SCOUTS+(i*5+n*3)%16)
+        lineup.append(Endless.FIRST_OFFICER+n%(Endless.SCRIBE-Endless.FIRST_OFFICER))
+        if n in [9,19,29]: m.boss_profile=[20,21,Endless.SCRIBE][n/10]
     else:
         for i in count:
             var season:int=(n+i)%3 if route==4 else route-1
@@ -106,7 +107,7 @@ func reset(m) -> void:
     if m.boss_profile>=0: lineup.append(m.boss_profile)
     m.wave=[]
     for id in lineup:
-        m.wave.append(id-15 if id<FIRST else entry(id).kind)
+        m.wave.append(3 if id==m.boss_profile else (id-15 if id<FIRST else entry(id).kind))
 
 func start_clock(m) -> void:
     clock=32
@@ -178,6 +179,7 @@ static func phase(e:Dictionary) -> int:
 static func hint(e:Dictionary) -> String:
     var move:String=entry(e.profile).move
     if move in ["pair","fan","echo","ray","cone","glint","ricochet","spark","beam","eight","gust","spiral","dark","flash"]: return "DUCK"
+    if move=="ledger": return "DUCK" if e.beat%2 else "MOVE"
     if move=="turn": return "DUCK" if e.beat%2==0 else "JUMP"
     if move in ["scatter","sky","timer","mark","bloom","rain","midnight","constellation","lock","frost","toast","forge"]: return "MOVE"
     return "JUMP / DASH"
@@ -204,6 +206,16 @@ func release(m,e) -> void:
     var alternate:bool=e.beat%2==1
     e.h=0
     match a.move:
+        "ledger":
+            if alternate:
+                volley(m,e,2+p,.19)
+            else:
+                # Ink marks resolve in writing order, leaving a gap between lines.
+                var start:float=clampf(m.x,160,800)
+                for j in range(-1,2):
+                    mark(start+145*j,49,1.05+.19*j*e.face,"ink")
+                if p>0: summon(m,e,153)
+                if p==2: e.ward=1
         "ricochet":
             volley(m,e,1)
             m.shots.back().bounce=2

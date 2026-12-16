@@ -10,6 +10,9 @@ const SAP=[Color("#885035"),Color("#e89a42"),Color("#522d32"),Color("#ffdf92")]
 var palette:Array=[]
 var intensity:=2
 var ribbons:Array=[]
+const MUD=[Color("#7b411b"),Color("#a9602b"),Color("#472618"),Color("#e6a05a")]
+const MAX_DROPS=164
+const MAX_MARKS=192
 const REDS=[Color("#9f1327"),Color("#cb2332"),Color("#771022"),Color("#ff4241")]
 # Pivots in the patrol rig, in order: head, cap, pack/torso, arms, legs, equipment.
 const PIVOTS=[Vector2(95,54),Vector2(94,26),Vector2(105,120),Vector2(54,105),
@@ -37,10 +40,12 @@ class Impression extends Node2D:
 
 func archive(host:Node2D,arena:int) -> void:
     if pieces.is_empty() and splashes.is_empty(): return
-    # Fast players can leave the supply chest while a high arc is still in flight.
-    for frame in 150:
-        if moving==0 and drops.is_empty(): break
-        tick(1.0/60)
+    # A transition may interrupt a burst. Rest the layers in one pass instead
+    # of simulating up to 150 frames inside the transition.
+    for part in pieces:
+        if not part.rest:
+            part.p.y=part.floor
+            part.angle=part.target
     if not floors.has(arena):
         var layer:=SubViewport.new()
         layer.size=Vector2i(960,112)
@@ -100,6 +105,10 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         "burst": impulse=Vector2(65,-275); spread=10.6
     if variant==1: impulse+=Vector2(48,-52)
     elif variant==2: spread+=4.0
+    elif variant==3: impulse=Vector2(230,-112) # Tumbling skid
+    elif variant==4: impulse=Vector2(34,-317) # Split fountain
+    elif variant==5: impulse=Vector2(105,-164) # Delayed rebound
+    var busy:=moving>=16 or drops.size()>104
     for i in PIVOTS.size():
         if intensity==1 and i not in [1,7]: continue
         var delta:Vector2=(PIVOTS[i]-Vector2(100,230))*Vector2(-face,1)*.414*size
@@ -111,6 +120,9 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
             vel.x+=direction*84
         elif motion=="burst" and i in [3,4]: vel.y-=93
         elif motion=="slam" and i==2: vel.y=64
+        if variant==3: vel.y+=i*9
+        if variant==4: vel.x+=direction*(125 if i%2 else -125)
+        if variant==5 and i in [0,2]: vel.y=48
         var spin:=rng.randf_range(4.5,11.0)*(-1 if vel.x>0 else 1)
         var target_angle:float=rng.randf_range(-.22,.22)
         if i in [2,4,5,6,7]: target_angle+=PI*.5
@@ -118,10 +130,11 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         var floor_y:float=GROUND+7-RADII[i]*size+rng.randf_range(-3.5,4)
         pieces.append({"p":Vector2(x,GROUND-elevation)+delta,"v":vel,"angle":0.0,"spin":spin,
             "slot":i,"floor":floor_y,"rest":false,"target":target_angle,"bounces":0,
-            "drips":5 if i in [0,2,5,6] else 0,"next":elapsed+.045+i*.005,
+            "drips":(2 if busy else 5) if i in [0,2,5,6] else 0,"next":elapsed+.045+i*.005,
             "source":Rect2(160*i,160*profile,160,160),"size":Vector2(face,1)*size})
         var part:Dictionary=pieces.back()
         part.tones=palette
+        part.style=variant
         if profile>=25:
             var index:=profile-25
             part.source=Rect2((index%4*8+i)*64,(index/4)*64,64,64)
@@ -132,11 +145,11 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
     var origin:=Vector2(x,GROUND-elevation-height)
     # A tight directional fan over a wider scatter. Finishers scatter on both sides.
     if intensity==1: return
-    var count:=104 if motion=="burst" else 62
-    for i in 3+variant:
+    var count:=mini(MAX_DROPS-drops.size(),14 if busy else (60 if motion=="burst" else 54))
+    for i in (1 if busy else 3+variant%3):
         var arc:=Vector2(impulse.x*direction,impulse.y).rotated(rng.randf_range(-.87,.87))
         if i==0: arc.x*=-1
-        if ribbons.size()<32:
+        if ribbons.size()<10:
             ribbons.append({"p":origin,"v":arc*1.35,"points":PackedVector2Array([origin]),"life":.38,"tones":palette})
     for i in count:
         var vel:=Vector2(rng.randf_range(-222,222)+direction*impulse.x*.81,
@@ -151,17 +164,18 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
 func impact(pos:Vector2,profile:int,facing:int,variant:int,rng:RandomNumberGenerator) -> void:
     if intensity<2 or not Trip.valid(profile) or Trip.material(profile)!="scout": return
     palette=REDS
-    for i in 7+4*variant:
+    if drops.size()>96: return
+    for i in 6+3*variant:
         var v:=Vector2(facing*(78+variant*45),-96).rotated(rng.randf_range(-.9,.9))
         droplet(pos,v*rng.randf_range(.6,1.32),1.5+i%3,i,i%5==0)
 
 func droplet(pos:Vector2,vel:Vector2,radius:float,index:int,stain:bool) -> void:
-    if drops.size()>=520: return
+    if drops.size()>=MAX_DROPS: return
     drops.append({"p":pos,"v":vel,"radius":radius,"color":palette[index%4],"tones":palette,"stain":stain})
 
 func pool(x:float,y:float,radius:float,tone:int,drag:=0.0) -> void:
     var center:=Vector2(clampf(x,3,957),y)
-    if splashes.size()>=720: return
+    if splashes.size()>=MAX_MARKS and palette!=MUD: return
     splashes.append({"p":center,"r":radius,"color":palette[tone],"tones":palette,"drag":drag,"born":elapsed})
 
 func landing(part:Dictionary) -> void:
@@ -169,8 +183,14 @@ func landing(part:Dictionary) -> void:
     var drift:float=clampf(part.v.x*.15,-38,38)
     var pos:=Vector2(part.p.x,GROUND-3)
     pool(pos.x,GROUND+6+part.slot%5,16 if heavy else 8,2,drift)
-    # A smaller second splash on impact. These drops never spawn further particles.
-    for j in (8 if heavy else 4):
+    # Two little cartoon drops on first landing. Reserve their own slots so
+    # the joke still lands when several scouts fall in the same frame.
+    if part.slot==2 and intensity==2 and palette==REDS:
+        for side in [-1,1]:
+            drops.append({"p":pos-Vector2(0,7),"v":Vector2(side*67+drift,-135+side*23),
+                "radius":4.5,"color":MUD[1],"tones":MUD,"stain":true})
+    if drops.size()>=MAX_DROPS: return
+    for j in ((5 if heavy else 2) if moving<20 else 1):
         var dx:=(-1.0 if j%2 else 1.0)*(52.0+13*j)
         var vy:=minf(195,part.v.y*.32)*(1.0-.18*(j%4))
         droplet(pos,Vector2(dx+drift*2,-vy),1.8+(j%3)*.65,j,j%3==0)
@@ -208,7 +228,10 @@ func tick(dt:float) -> void:
         if part.bounces==1 and part.slot in [0,2,3,4,5,6]:
             landing(part)
         if part.bounces<3 and part.v.y>100:
-            part.v*=Vector2(.56,-.28)
+            if part.style==5 and part.bounces==1:
+                part.v*=Vector2(.42,-.66)
+            elif part.style==3: part.v*=Vector2(.82,-.13)
+            else: part.v*=Vector2(.56,-.28)
             part.spin*=.55
         else:
             part.v=Vector2.ZERO
@@ -224,12 +247,17 @@ func tick(dt:float) -> void:
             palette=d.tones
             if d.stain and d.p.x>0 and d.p.x<960:
                 pool(d.p.x,GROUND+fposmod(d.p.x,14),d.radius*2.5,1 if d.v.x<0 else 0)
-            drops.remove_at(i)
+            drops[i]=drops.back()
+            drops.pop_back()
 
 static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) -> void:
     for mark in marks:
         # The retained image uses the final width even if the player leaves early.
         var growth:=clampf(.35+(clock-mark.born)*3.5,.35,1)
+        if mark.r<12 and absf(mark.drag)<=6:
+            var size:=Vector2(mark.r*2,mark.r*.55)*growth
+            canvas.draw_rect(Rect2(mark.p-size*.5,size),mark.color)
+            continue
         canvas.draw_set_transform(mark.p,0,Vector2(growth,.34*growth))
         if absf(mark.drag)>6:
             var tip:=Vector2(mark.drag*1.8,5)
@@ -241,6 +269,7 @@ static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) ->
             canvas.draw_circle(Vector2(mark.r*.84,4),mark.r*.44,mark.tones[2])
             canvas.draw_circle(Vector2(-mark.r*.86,-2),mark.r*.55,mark.tones[1])
             canvas.draw_line(Vector2(-mark.r*.65,-5),Vector2(mark.r*.16,-5),mark.tones[3],2.8)
+        canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
     for part in parts:
         canvas.draw_set_transform(part.p,part.angle,part.size)
         if part.has("offset"):
@@ -262,7 +291,16 @@ func paint(canvas:Node2D,arena:int) -> void:
             canvas.draw_line(arc.points[i-1],arc.points[i],arc.tones[2],i*.74)
             canvas.draw_line(arc.points[i-1],arc.points[i],arc.tones[1],i*.47)
         canvas.draw_circle(arc.p,4,arc.tones[3])
+    var crowded:=drops.size()>96
     for d in drops:
+        if d.tones==MUD:
+            canvas.draw_circle(d.p,5.5,MUD[2])
+            canvas.draw_circle(d.p,4.3,MUD[1])
+            canvas.draw_circle(d.p-Vector2(1,2),1.8,MUD[3])
+            continue
+        if crowded and d.radius<3.5:
+            canvas.draw_rect(Rect2(d.p,Vector2(3,4)),d.color)
+            continue
         var tail:Vector2=d.p-d.v.limit_length(440)*.049
         canvas.draw_line(d.p,tail,d.color,d.radius*1.2,true)
         if d.radius>=3.6:

@@ -52,8 +52,23 @@ func shop() -> void:
         shop_return = mode
         mode = Mode.SHOP
 
+# Round numbers here are one-based. Keep the shop even when no supply is due.
+static func chest_at(round_number:int) -> bool:
+    if round_number<=6: return true
+    if round_number<20: return round_number%2==0
+    if round_number<40: return (round_number-20)%3==0
+    return round_number%5==0
+
+func campaign_complete() -> bool:
+    return trip.route>0 and stage==29
+
+func skip_chest() -> bool:
+    return shop_return==Mode.SUPPLY and not campaign_complete() and not chest_at(stage+1)
+
 func leave_shop() -> void:
-    if mode == Mode.SHOP: mode = shop_return
+    if mode!=Mode.SHOP: return
+    if skip_chest(): start_stage(stage+1)
+    else: mode=shop_return
 
 func buy(index:int) -> bool:
     if mode != Mode.SHOP or not bag.purchase(index): return false
@@ -73,7 +88,10 @@ const BUFFS = [
     ["Second wind", "One automatic revival"],
     ["Blood pact", "Heal every fifth knockout"],
     ["Winter touch", "Chill foes on finishers"],
-    ["Ember core", "+2 finisher damage"]
+    ["Ember core", "+2 finisher damage"],
+    ["First aid", "Recover 6 vitality"],
+    ["Reserve shield", "+2 shields next round"],
+    ["Head start", "Safe for the first 6 seconds"]
 ]
 const DRAFTS = [[0,1,2],[3,4,5],[6,7,8],[0,4,3],[5,1,8],[7,2,6],[9,4,1]]
 var wave:Array=WAVES[0].duplicate()
@@ -81,7 +99,6 @@ var arena:=0
 var command_post:=false
 var intro_left:=0.0
 var boss_profile:=-1
-var boss_index:=-1
 var finish_delay:=-1.0
 var speed_factor:=1.0
 var interval_factor:=1.0
@@ -97,11 +114,11 @@ var dash_hits:Dictionary={}
 
 func upgrade_choices() -> Array:
     var choices:Array=DRAFTS[stage%DRAFTS.size()].duplicate()
-    var capped:=[false,false,dash_delay<=.43,speed_factor>=1.6,shield_capacity>=4,
-        interval_factor<=.6,revives>=2,lifesteal,icy,false]
+    var capped:=[power>=8,max_hp>=21,dash_delay<=.43,speed_factor>=1.6,shield_capacity>=3,
+        interval_factor<=.6,revives>=2,lifesteal,icy,finisher_bonus>=7,false,false,false]
     for i in choices.size():
         if capped[choices[i]]:
-            for alternative in [0,1,9]:
+            for alternative in [0,1,9,2,3,4,5,6,7,8,10,11,12]:
                 if not capped[alternative] and not choices.has(alternative):
                     choices[i]=alternative
                     break
@@ -187,6 +204,7 @@ func start_stage(number: int) -> void:
     round_coins = 0
     stage = number
     command_post=false
+    in_court=false
     intro_left=0.0
     tempo = pace_bonus(number)
     rank_counts.fill(0)
@@ -236,13 +254,20 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
     var profile:int=uniform if uniform>=0 else options[slot]
     if not Trip.valid(profile): return {}
     rank_counts[kind]+=1
-    var toughness:int=HEALTH[kind]+int(stage/4.0)*(3 if kind==3 else 1)
+    # Later patrols scale faster than permanent bonuses. Keep a playable
+    # ceiling for very long runs and for the weakest starting equipment.
+    var veteran:=mini(100,stage/2+maxi(stage-15,0)/4)
+    var toughness:int=HEALTH[kind]+veteran
+    if kind==3: toughness+=3*veteran
+    elif kind==1: toughness+=veteran/4
+    if profile>=Endless.FIRST_OFFICER and kind!=3: toughness+=2+veteran/6
     var foe = {"id":next_id, "beat":0, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
         "h":0.0, "hp":toughness, "max_hp":toughness, "chill":0.0, "face":side,
         "phase":float(next_id)*1.7, "state":"chase", "timer":0.0, "flash":0.0, "stun":0.0}
     foe.gear=Gear.pick(trip.route,stage,queue_index,kind,profile) if armed else -1
     foe.gear_turn=foe.gear>=0
     foe.haste=0.0
+    foe.poise=0.0
     foe.ward=0
     foe.decoy=0.0
     foe.minion=false
@@ -278,8 +303,24 @@ func enter_post() -> void:
     facing=1
     emit_cue("post",x)
 
+# Each captain has a fixed arena across campaigns and rotated watch starts.
+# All six wing finales are flat. The map cursor stays on the original patrol.
+const COURTS={17:19,8:34,20:24,18:29,9:39,21:34,19:24,22:19,23:39,24:44,Endless.SCRIBE:29}
+var in_court:=false
+
+static func court_for(id:int) -> int:
+    if COURTS.has(id): return COURTS[id]
+    if id<Trip.KEEP: return [19,24,34,39,44,29][(id-Trip.FIRST)%6]
+    return 19+5*(id-Endless.FIRST_WING_BOSS)
+
+func location_name() -> String:
+    return Trip.D.LEVELS[trip.map_index].name if in_court else stage_title(stage)
+
 func begin_intro() -> void:
     clear_exchange()
+    in_court=boss_profile!=Trip.CHERUB
+    if in_court:
+        trip.map_index=court_for(boss_profile)
     intro_left=Captains.INTRO_TIME
     emit_cue("faceoff",x)
 
@@ -419,9 +460,13 @@ func strike() -> void:
                 "spring":
                     if finish: shove+=69.0
                 "hook": shove=-minf(65.0,maxf(0,absf(along)-32.0))
-            foe.x=clampf(foe.x+signf(foe.x-x)*shove,-22,982)
-            foe.stun=.62 if gear.key=="prism" else .19
-            if foe.state=="tell": foe.state="chase"
+            # Veterans recover their footing between interrupts. Repeated
+            # rapid hits still deal damage but cannot reset every attack tell.
+            if foe.poise<=0:
+                foe.x=clampf(foe.x+signf(foe.x-x)*shove,-22,982)
+                foe.stun=.62 if gear.key=="prism" else .19
+                if foe.state=="tell": foe.state="chase"
+                if stage>=9: foe.poise=foe.stun+minf(2.4,.78+stage*.035)
         var motion:="sweep"
         if ducking or gear.key=="mower": motion="low"
         elif gear.key in ["hammer","ram","spring"] or height>10: motion="slam"
@@ -490,7 +535,7 @@ func damage(amount: int, origin: float) -> void:
         invuln=.85
         emit_cue("parry",x,45)
         return
-    hp=maxi(0,hp-amount)
+    hp=maxi(0,hp-amount-mini(3,(stage+1)/25))
     invuln=1.12
     combo=0
     combo_time=0.0
@@ -538,6 +583,7 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     if e.haste>0:
         e.haste-=dt
         dt*=1.24
+    e.poise=maxf(0,e.poise-dt)
     e.decoy=maxf(0,e.decoy-dt)
     e.flash=maxf(0,e.flash-dt)
     if e.chill>0:
@@ -577,10 +623,11 @@ func advance_foe(e:Dictionary, dt:float) -> void:
 func take_upgrade(choice:int) -> void:
     if mode!=Mode.SUPPLY or choice<0 or choice>2: return
     hp=mini(max_hp,hp+2)
-    match upgrade_choices()[choice]:
+    var card:int=upgrade_choices()[choice]
+    match card:
         0: power+=1
         1:
-            max_hp+=2
+            max_hp=mini(21,max_hp+2)
             hp=max_hp
         2: dash_delay=maxf(0.43,dash_delay*0.66)
         3: speed_factor=minf(1.6,speed_factor+.12)
@@ -590,8 +637,11 @@ func take_upgrade(choice:int) -> void:
         7: lifesteal=true
         8: icy=true
         9: finisher_bonus+=2
+        10: hp=mini(max_hp,hp+6)
     emit_cue("upgrade",x)
     start_stage(stage+1)
+    if card==11: shield+=2
+    if card==12: invuln=6.0
 
 func step(dt:float, move:float) -> void:
     if mode!=Mode.PLAY: return

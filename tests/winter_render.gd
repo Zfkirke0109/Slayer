@@ -32,12 +32,18 @@ func run() -> void:
     ok(g.m.mode==M.Mode.ROUTES,"locked")
     g.winter.choose(g,1)
     g.overlay_tap(g.Winter.ARCHIVE.get_center())
-    for section in 10:
-        g.winter.section=section
-        for page in g.winter.pages():
-            g.winter.leaf=page
+    ok(g.m.mode==M.Mode.GUIDE,"shared field guide")
+    for section in g.guide.TABS.size():
+        g.overlay_tap(g.guide.tab_rect(section).get_center())
+        ok(g.guide.section==section and g.guide.leaf==0,"direct chapter navigation")
+        for page in g.guide.pages():
+            ok(g.guide.leaf==page,"next page")
             await snap("guide%d-%d"%[section,page])
-    g.winter.book=false
+            g.overlay_tap(g.guide.NEXT.get_center())
+    g.overlay_tap(g.guide.PREV.get_center())
+    ok(g.guide.section==6,"reverse wrap")
+    g.overlay_tap(g.BACK.get_center())
+    ok(g.m.mode==M.Mode.ROUTES,"back to campaigns")
     g.overlay_tap(g.Winter.NEXT.get_center())
     g.overlay_tap(g.Winter.START.get_center())
     ok(g.m.trip.map_index==1,"selection")
@@ -131,8 +137,12 @@ func run() -> void:
     root.add_child(other)
     await process_frame
     ok(other.effects==0 and other.reduced and other.inventory.keep_record==30 and other.inventory.last_maps["1"]=="xmas_02","fresh scene restore")
-    other.queue_free()
-    await process_frame
     DirAccess.remove_absolute(path)
     print("Winter presentation: ",failed," failures")
-    quit(int(failed>0))
+    if failed==0:
+        # Let the mixer release the freshly loaded scene through the same
+        # bounded shutdown path as the in-game Return to camp button.
+        other.return_to_camp()
+        await create_timer(2.0).timeout
+        printerr("FAIL return to camp timed out")
+    quit(1)
