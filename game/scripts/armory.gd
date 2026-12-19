@@ -2,6 +2,7 @@ extends RefCounted
 ## Catalog order also indexes the painted item strip. Save stable keys across upgrades.
 const Routes=preload("res://scripts/expedition.gd")
 const Data=preload("res://scripts/havoc_data.gd")
+const Arsenal=preload("res://scripts/arsenal.gd")
 const ITEMS = [
     {"key":"sword", "name":"Knight Sword", "price":0, "bonus":0, "reach":96, "delay":.30, "perk":"Balanced three-hit combo"},
     {"key":"dagger", "name":"Twin Fangs", "price":3800, "bonus":0, "reach":68, "delay":.19, "perk":"Double blades · rapid strikes"},
@@ -23,9 +24,11 @@ const ITEMS = [
     {"key":"ram", "name":"Meteor Ram", "price":19600, "bonus":7, "reach":106, "delay":.36, "perk":"Dash through foes to deal damage"},
     {"key":"prism", "name":"Prism Fan", "price":4600, "bonus":1, "reach":101, "delay":.31, "perk":"Fast strikes · extended stun"},
     {"key":"comet", "name":"Void Comet", "price":14600, "bonus":4, "reach":216, "delay":.39, "perk":"Third strike bursts in a wide arc"}
-] + Data.ITEMS
+] + Data.ITEMS + Arsenal.ITEMS
 # Pages use stable catalog slots. Originals and their two offshoots share page two.
-const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16],[20,21,22,23,24,25,26],[27,28,29,30,31,32,33,34,35,36]]
+# Pages five and six hold the 2.1.5 weapons; outfitter pieces use slots 200+.
+const PAGES=[[0,1,2,3,4,5,6,7,8,17],[18,19,9,10,11,12,13,14,15,16],[20,21,22,23,24,25,26],[27,28,29,30,31,32,33,34,35,36],
+    [37,38,39,40,41,42,43,44,45,46],[47,48,200,201,202,203,204,205,206,207]]
 const LEGACY_PAIRS={"silicone":["spring","prism"],"glorp":["claw","comet"]}
 const MIN_BOUNTY := 30
 const MAX_BOUNTY := 100
@@ -33,6 +36,7 @@ const MAX_BOUNTY := 100
 var bounty_rng := RandomNumberGenerator.new()
 var coins := 0
 var owned := ["sword"]
+var outfit:Array=[]
 var equipped := 0
 var endless_record:=0
 var keep_record:=0
@@ -61,8 +65,28 @@ func clear_stage(route: int,number: int) -> void:
         next+=1
     if wins.is_empty(): ahead.erase(key)
 
+# The deepest continuous round cleared on any route gates the 2.1.5 armory.
+func progress() -> int:
+    var best:=0
+    for key in records: best=maxi(best,int(records[key]))
+    return best
+
+static func entry(slot:int) -> Dictionary:
+    return Arsenal.piece(slot) if Arsenal.is_outfit(slot) else ITEMS[slot]
+
+func has(slot:int) -> bool:
+    if Arsenal.is_outfit(slot): return outfit.has(Arsenal.piece(slot).key)
+    return slot>=0 and slot<ITEMS.size() and owned.has(ITEMS[slot].key)
+
 func locked(index:int) -> bool:
-    return ITEMS[index].get("unlock",0)>keep_record and not owned.has(ITEMS[index].key)
+    if has(index): return false
+    var gear:Dictionary=entry(index)
+    return gear.get("unlock",0)>keep_record or gear.get("rank",0)>progress()
+
+func lock_label(index:int) -> String:
+    var gear:Dictionary=entry(index)
+    if gear.get("unlock",0)>keep_record: return "Clear Keep %02d"%gear.unlock
+    return "Reach round %d"%gear.rank
 
 func complete(route:int,number:int) -> void:
     var key:=str(route)
@@ -81,13 +105,20 @@ func grant_keep_rewards(just_cleared:int=0) -> void:
             owned.append(gear.key)
 
 func bounty(kind:int) -> int:
-    if kind==3: return MAX_BOUNTY
-    return bounty_rng.randi_range(MIN_BOUNTY,MAX_BOUNTY)
+    var amount:=MAX_BOUNTY if kind==3 else bounty_rng.randi_range(MIN_BOUNTY,MAX_BOUNTY)
+    if outfit.has("hood"): amount+=amount/5
+    return amount
 
 func item() -> Dictionary:
     return ITEMS[equipped]
 
 func purchase(index:int) -> bool:
+    if Arsenal.is_outfit(index):
+        var gear:Dictionary=Arsenal.piece(index)
+        if outfit.has(gear.key) or locked(index) or gear.price>coins: return false
+        coins-=gear.price
+        outfit.append(gear.key)
+        return true
     if index < 0 or index >= ITEMS.size() or locked(index): return false
     var entry:Dictionary = ITEMS[index]
     if not owned.has(entry.key):
@@ -104,6 +135,7 @@ func write_to(config:ConfigFile) -> void:
     config.set_value("shop","coins",coins)
     config.set_value("shop","owned",owned.duplicate())
     config.set_value("shop","equipped",item().key)
+    if not outfit.is_empty(): config.set_value("shop","outfit",outfit.duplicate())
 
 static func natural(value: Variant,fallback:=0) -> int:
     # Keep headroom for payouts, score increments and a next-stage lookup.
@@ -157,6 +189,11 @@ func restore(config:ConfigFile) -> void:
             if saved.has(key):
                 owned.append(key)
     grant_keep_rewards()
+    outfit=[]
+    var worn=config.get_value("shop","outfit",[])
+    if worn is Array:
+        for gear in Arsenal.OUTFIT:
+            if worn.has(gear.key): outfit.append(gear.key)
     if owned.has(selected):
         for i in ITEMS.size():
             if ITEMS[i].key==selected:

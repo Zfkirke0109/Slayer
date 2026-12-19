@@ -1,4 +1,4 @@
-# Boy Scout Slayer · 2.1.4
+# Boy Scout Slayer · 2.1.5
 
 Play a black-armored knight in an original side-view arcade brawler. The game features fictional scout patrols, cartoon blood, dismemberment and profanity. The armory and adult command post include two adult novelty collectibles. The opening uses the same illustrated characters as the game. At 7.02 seconds the camera cuts from the campfire to the knight drawing a sword. Choose **Skip opening** or **Replay opening** at camp.
 
@@ -170,7 +170,7 @@ The rotation guarantees all 211 regular patrol profiles, 39 combat bosses and th
 
 The first round retains the original timing. Patrol movement increases by two percentage points per round through round 31. The increase then tapers toward a ceiling of 85% above the starting speed. The HUD reports the current pace, and the supply chest shows the next map and pace. Attack warnings and recovery get slightly shorter, flares travel faster and patrols arrive closer together. Individual rounds still vary with the roster, upgrades and captain encounters. A new run resets the pace.
 
-From round 10, regular enemies briefly resist further knockback and stuns after an interrupt. Their hits gain one damage at rounds 25, 50 and 75. Round 101 starts at 73 HP for a basic runner and 526 HP for a standard boss. The hardest complete finisher in the 37-item close-range test deals 51 damage, counting overlapping projectiles. These numbers refer to ordinary wave enemies. Summoned helpers have their own health.
+From round 10, regular enemies briefly resist further knockback and stuns after an interrupt. Their hits gain one damage at rounds 25, 50 and 75. Round 101 starts at 73 HP for a basic runner and 526 HP for a standard boss. The hardest complete finisher in the 49-item close-range test deals 51 damage, counting overlapping projectiles. These numbers refer to ordinary wave enemies. Summoned helpers have their own health.
 
 ### Patrol field guide
 
@@ -193,6 +193,10 @@ Low hits, sweeps, rising strikes, slams and bursts have different impact animati
 The original campaign draws settled artwork to a 960 × 112 strip for each visited arena. Later visits add to the same strip. The nine patrol arenas keep their strips. Command posts and castle duels use a separate temporary surface. Expansion stages clear their marks at the next stage. The game releases motion data once everything lands.
 
 For adult enemies, Full FX combines skids, split sprays and high rebounds with animated entrails, exposed ribs and bone tips. Landing variants can leave two small brown drops, yellow streaks, both, or just blood. In busy fights, new impacts replace older particles and small marks. Starting a new run resets the arena surfaces.
+
+Version 2.1.5 gives the armory finishers their own adult defeats. The greatsword beheads with a pulsing neck fountain, the flail and cudgel crush with bone shards and an occasional green spew, the halberd tears long arcs and spills entrails, the frost scythe shatters frozen remains into ice, the lance and crossbow leave a narrow exit spray, the cannon chars and smokes, and the thunder hammer holds its target for one cartoon X-ray pulse before the charred pieces fly. Severed joints show cut bone at Full FX. The 27 adult bosses finish with one of four sequences: a geyser, a cleave into two halves, a delayed implosion or a headless body that stands, then topples. A boss finale adds one soft flash and a short slow-motion beat for the remains only; the fight clock never slows. Low FX keeps the motion with fewer particles and no flash or fountain. Reduced motion drops the hold, flash, slow motion and fountains. Scouts keep their intact falls unchanged.
+
+The Dreidel keeps its intact fall and now explodes around it: one flash, gold and blue shock rings, sparks, smoke and spinning gelt. FX Low shows a small burst, reduced motion a still glow, and FX Off nothing.
 
 A group reward updates the wallet immediately and writes to storage within about 0.22 seconds of active play. Pausing, switching equipment, finishing a round and leaving camp flush pending changes. Force-killing the app before a flush can lose that last fraction of a second.
 
@@ -245,6 +249,36 @@ After clearing a round, select an item to inspect its damage, reach, attack inte
 | 2 | Void Hook | 8,500 | Pulls nearby enemies closer |
 | 2 | Iron Parasol | 15,400 | Clears waves and flares during a swing |
 
+Version 2.1.5 adds two pages. Pages five and six hold twelve new weapons and the outfitter. Each weapon has its own art, swing, sound, statistics and finisher. Weapons and pieces unlock at the round shown. The best round across all routes counts. The Field Guide armory tab shows each item's lore, price and unlock. Existing purchases, unlocks and the equipped item carry over unchanged.
+
+| Page | Item | Coins | Round | Effect |
+|---|---|---:|---:|---|
+| 5 | Gravedigger's Spade | 6,400 | 2 | Finishers launch foes · +2 damage against airborne foes |
+| 5 | Chain Whip | 7,800 | 4 | Longest melee reach · tip cracks deal double damage and stun |
+| 5 | Spiked Flail | 9,200 | 8 | +1 damage per hit in a chain · ignores poise |
+| 6 | Spiked Bulwark | 10,400 | 10 | Swings reflect enemy shots back as bolts |
+| 6 | Ogre's Cudgel | 11,800 | 12 | Finishers hurl the foe into the rest of the patrol |
+| 5 | Repeating Crossbow | 12,600 | 14 | Two-bolt bursts, four bolts on the third shot |
+| 5 | Serrated Halberd | 13,900 | 18 | Saw teeth rend for damage over time |
+| 5 | Frostbound Scythe | 15,600 | 24 | Finishers freeze · frozen foes shatter for +6 |
+| 5 | Executioner's Greatsword | 16,800 | 20 | Finishers execute weakened non-boss foes |
+| 5 | Thunder Hammer | 18,400 | 30 | Finishers chain lightning to three nearby foes |
+| 5 | Dragonfire Cannon | 19,800 | 36 | Lobbed blast leaves burning ground |
+| 5 | Black Knight's Lance | 21,400 | 40 | Finishers become a jousting charge |
+
+| Page | Outfitter piece | Coins | Round | Permanent effect |
+|---|---|---:|---:|---|
+| 6 | Boiled Leather (armor) | 2,400 | – | +1 maximum vitality |
+| 6 | Kite Shield | 5,600 | 6 | +1 blocked hit each round |
+| 6 | Blackened Mail (armor) | 6,800 | 10 | +2 maximum vitality |
+| 6 | Gilded Spurs (upgrade) | 7,600 | 8 | Dash recovers 20% faster |
+| 6 | Dwarven Whetstone (upgrade) | 9,400 | 16 | +1 damage with every weapon |
+| 6 | Tower Shield | 12,200 | 22 | +1 blocked hit each round |
+| 6 | Phoenix Feather (rare) | 26,000 | 45 | One revival every run |
+| 6 | Executioner's Hood (rare) | 30,000 | 50 | +20% coin bounties |
+
+Outfitter pieces apply once at the start of every run and respect the chest caps: vitality 21, power 8, three blocked hits and two revivals. Saves store them under a new `shop/outfit` key, so a 2.1.4 save loads with an empty outfit.
+
 ## Supply chest
 
 Every clear still opens the armory. Chests appear on rounds 1–6, then every second round through 18, then on 20, 23, 26, 29, 32, 35 and 38. From 40 onward they appear every five rounds. Each finite route ends at its final armory. Rounds without a chest skip the free heal and upgrade.
@@ -272,7 +306,7 @@ Use Godot **4.7.2 stable**, JDK 17, Android SDK Platform 36, Android SDK Build T
 
 For a release artifact, run `./tools/build.sh release` and sign the unsigned APK with your own Android signing key. Android requires the same certificate for an in-place update. Keep your signing key private. A locally signed development build may require uninstalling a differently signed copy first, which clears its scores.
 
-Version 2.1.4 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
+Version 2.1.5 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
 
 The native launcher plays the bundled MP4. It stores only the selected graphics preference and starts a private Godot activity in a separate process. The Godot project contains the combat simulation, touch input, presentation, original sprite atlas and sounds. Open `game/project.godot` in Godot to edit or play the arena directly. The Android opener and graphics picker are native Android screens.
 
@@ -289,6 +323,7 @@ godot --headless --path game --script ../tests/story.gd
 godot --headless --path game --script ../tests/assets.gd
 godot --headless --path game --script ../tests/recovery.gd
 godot --headless --path game --script ../tests/defeat.gd
+godot --headless --path game --script ../tests/arsenal.gd
 godot --path game --rendering-method mobile --script ../tests/defeat.gd
 godot --path game --rendering-method gl_compatibility --script ../tests/defeat.gd
 godot --path game --rendering-method mobile --script ../tests/journal_render.gd
@@ -311,7 +346,7 @@ The endless suite advances continuously through three complete rotations and two
 
 The balance suite checks 500 rounds of supply choices, every weapon against a round 101 enemy, recovery from stun, all castle duels, the Scribe, guide coverage and group reactions. The group benchmark reports medians across 17 scripted six-enemy bursts. It times event dispatch and 90 effects updates separately. GPU rendering, deferred saves and phone frame times are outside those measurements.
 
-The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits, 64 distinct maps, 1,032 adult defeat layers and nine detail sprites. The journal rendering suite measures labels and opens every portrait in both poses. Defeat tests cover 129 adults and 120 Scouts at all three FX settings, the Dreidel, the timed challenge, reduced motion, screen edges, group hits, room transitions and a seven-atlas cache. The save tests cover short writes, read-back mismatches, failed renames, stale copies, legacy settings and out-of-order progress.
+The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits, 64 distinct maps, 1,032 adult defeat layers and nine detail sprites. The journal rendering suite measures labels and opens every portrait in both poses. Defeat tests cover 129 adults and 120 Scouts at all three FX settings, the Dreidel and its explosion, the timed challenge, reduced motion, screen edges, group hits, room transitions and a seven-atlas cache. They also cover all seven armory finishers, the four finales on all 27 adult bosses and a saturated scene of 16 finishers and four boss finales. With a display, the defeat test renders all 250 combat profiles in groups of six at FX Low and Full. It saves live, impact, motion and settled frames with `--screens`. Pixel checks compare each frame with the empty arena, so a missing sprite, a body that disappears or one left standing fails the run. The arsenal suite checks each new weapon's signature, the outfitter pieces, unlock ranks and the catalog. The save tests cover short writes, read-back mismatches, failed renames, stale copies, legacy settings and out-of-order progress.
 
 The Havoc suite checks all six side routes, map and gear eligibility, unlocks, saves and timed objectives. The rendering tests use scripted encounters. Desktop checks use Vulkan and OpenGL ES through ANGLE on Mesa llvmpipe. Device performance, suspend behavior and haptics need physical Android testing.
 
@@ -324,8 +359,8 @@ The opening uses Python, NumPy, SciPy, Pillow, librsvg, Cairo, DejaVu fonts and 
 ```sh
 python3 tools/havoc/catalog.py
 python3 tests/test_catalog.py
-mkdir -p /tmp/slayer-film
-python3 tools/opening/film.py /tmp/slayer-film --film-only --audio android/app/src/main/res/raw/scout_opening.mp4
+film_dir="$(mktemp -d)"
+python3 tools/opening/film.py "$film_dir" --film-only --audio android/app/src/main/res/raw/scout_opening.mp4
 python3 tests/opening.py
 ```
 

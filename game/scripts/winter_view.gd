@@ -295,8 +295,10 @@ func intro(h) -> void:
             F.center(h,480,482,898,"Run to the six seals before midnight" if id==66 else a.weapon,18,TEAL)
     h.words(755,520,"TAP TO SKIP   ›",16,GOLD,true)
 
+# Rows 1-17 hold armory slots 20-36. Rows 18-23 hold the six enemy-only items.
 func gear(h,slot:int,anchor:Vector2,angle:float,zoom:float,face:int,frame:int) -> void:
-    var row:=0 if slot==6 else slot-19
+    var first:int=h.Model.Gear.FIRST
+    var row:int=0 if slot==6 else (slot-first+18 if slot>=first else slot-19)
     h.draw_set_transform(anchor,angle*face,Vector2(face,1)*zoom)
     h.draw_texture_rect_region(ITEMS,Rect2(-16,-34,144,88),Rect2((frame%6)*72,44*row,72,44))
     h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

@@ -72,7 +72,7 @@ func _initialize() -> void:
                     seen[e.profile]=true
                     if e.gear>=0:
                         equipment[e.gear]=true
-                        ok(e.kind!=3 and e.gear not in [18,19] and e.gear<48,"legal gear")
+                        ok(e.kind!=3 and e.gear not in [18,19] and (e.gear<37 or (e.gear>=M.Gear.FIRST and e.gear<M.Gear.FIRST+M.Gear.TROPHIES.size())),"legal gear")
                     m.deal_hit(e,999)
                 m.step(1.0/60,0)
                 m.events.clear()
@@ -85,7 +85,7 @@ func _initialize() -> void:
                     ok(bag.owned.has(row.key)==(row.unlock>0 and row.unlock<=n+1),"stage unlock")
     for i in range(25,170)+range(171,251): ok(seen.has(i),"unreachable actor "+str(i))
     ok(stages.size()==55,"map rotation")
-    for i in range(37,43): ok(equipment.has(i),"missing exclusive "+str(i))
+    for i in range(M.Gear.FIRST,M.Gear.FIRST+6): ok(equipment.has(i),"missing exclusive "+str(i))
     for id in range(25,251):
         if id==66: continue
         var m=M.new()

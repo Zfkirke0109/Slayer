@@ -7,6 +7,7 @@ const Captains=preload("res://scripts/captains.gd")
 const Trip=preload("res://scripts/expedition.gd")
 const Endless=Trip.Endless
 const Gear=preload("res://scripts/foe_gear.gd")
+const Arsenal=preload("res://scripts/arsenal.gd")
 const FINISH_HOLD:=1.52
 var trip=Trip.new()
 var bolts:Array=[]
@@ -15,6 +16,8 @@ var switch_time:=0.0
 var old_item:=-1
 var motor:=0.0
 var swing_age:=1.0
+var forge=Arsenal.Forge.new()
+var outfit_worn:=false
 
 func stage_title(number:int) -> String:
     if trip.route==0:
@@ -74,8 +77,15 @@ func leave_shop() -> void:
 
 func buy(index:int) -> bool:
     if mode != Mode.SHOP or not bag.purchase(index): return false
+    if Arsenal.is_outfit(index): Arsenal.wear(self,Arsenal.piece(index).key)
     emit_cue("upgrade",x)
     return true
+
+# Apply permanent outfitter pieces once, when a run starts.
+func wear_outfit() -> void:
+    if outfit_worn: return
+    outfit_worn=true
+    for key in bag.outfit: Arsenal.wear(self,key)
 
 const NAMES = ["Lantern Clearing", "Blackwater Jetty", "Hollow Bell Tower",
     "Cinder Gorge", "Frostfall Pass", "Sunken Abbey",
@@ -215,6 +225,7 @@ func start_stage(number: int) -> void:
     arena = stage%NAMES.size()
     trip.reset(self)
     bolts.clear()
+    forge.reset()
     footing=0
     motor=0
     swing_age=1
@@ -290,6 +301,7 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
 func clear_exchange() -> void:
     shots.clear()
     bolts.clear()
+    forge.disarm()
     trip.zones.clear()
     trip.dark=0
     trip.slow=0
@@ -404,6 +416,7 @@ func attack() -> void:
     if mode!=Mode.PLAY or blocked() or slash_cd>0.0: return
     if trip.clock>=0: return
     if pending_slot>=0 and dash<=0: commit_swap()
+    if bag.equipped>=Arsenal.FIRST: Arsenal.on_attack(self)
     swing_age=0
     if bag.equipped in [6,20]: motor=.26
     if absf(walk_input)<0.15:
@@ -428,6 +441,9 @@ func stretch() -> float:
 func strike() -> void:
     var gear:Dictionary=bag.item()
     var finish:=combo_step==3
+    if bag.equipped>=Arsenal.FIRST:
+        Arsenal.strike(self,gear,finish)
+        return
     var reach:float=gear.reach+(26 if finish else 0)
     var rear:float=reach if gear.key in ["scythe","sun"] or (gear.key=="hammer" and finish) else 17.0
     if gear.key=="storm" and finish: reach=265.0
@@ -548,6 +564,7 @@ func advance_specials(dt:float) -> void:
         for foe in enemies:
             if absf(foe.x-egg.x)<(144 if egg.wide else 108): deal_hit(foe,power+2,"burst")
     eggs=eggs.filter(func(egg): return egg.h>0)
+    Arsenal.tick(self,dt)
 
 func damage(amount: int, origin: float) -> void:
     if invuln>0.0 or mode!=Mode.PLAY: return
@@ -609,6 +626,18 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     e.poise=maxf(0,e.poise-dt)
     e.decoy=maxf(0,e.decoy-dt)
     e.flash=maxf(0,e.flash-dt)
+    # Frozen solid: no movement, tells or animation until the ice thaws or shatters.
+    if e.get("frozen",0.0)>0:
+        e.frozen=maxf(0,e.frozen-dt)
+        return
+    # Launched by the spade: a ballistic arc, then a short stagger on landing.
+    if e.get("vh",0.0)!=0.0:
+        e.vh-=1250*dt
+        e.h=maxf(0,e.h+e.vh*dt)
+        if e.h<=0:
+            e.vh=0.0
+            e.stun=maxf(e.stun,.18)
+        return
     if e.chill>0:
         e.chill=maxf(0,e.chill-dt)
         dt*=.82 if e.kind==3 else .48
@@ -757,6 +786,7 @@ func step(dt:float, move:float) -> void:
     if queue_index==wave.size() and enemies.is_empty() and trip.clock<0:
         trip.zones.clear()
         bolts.clear()
+        forge.disarm()
         motor=0
         shots.clear()
         score+=100+hp*12

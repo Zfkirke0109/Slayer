@@ -29,6 +29,48 @@ var splashes:Array=[]
 var floors:Dictionary={}
 var moving:=0
 var elapsed:=0.0
+const Captains=preload("res://scripts/captains.gd")
+# Armory finishers. Each keeps its own launch, fluids and remains: [impulse, spread].
+const FINISHERS:={"behead":[Vector2(58,-122),3.2],"crush":[Vector2(36,-66),12.5],
+    "shock":[Vector2(96,-238),6.0],"rend":[Vector2(196,-150),7.2],"shatter":[Vector2(128,-206),8.4],
+    "skewer":[Vector2(338,-112),2.6],"burn":[Vector2(104,-296),9.4]}
+const BONE=[Color("#e9dfc4"),Color("#fff7e3"),Color("#a8987a"),Color("#ffffff")]
+const FROST=[Color("#cfefff"),Color("#93d3fa"),Color("#5b97c7"),Color("#ffffff")]
+const SCORCH=[Color("#2b1b15"),Color("#45281a"),Color("#120b09"),Color("#ff8a2a")]
+const BILE=[Color("#7d9a1e"),Color("#a6c23b"),Color("#52670f"),Color("#e0ef7c")]
+const GUTS=[Color("#8e2a3c"),Color("#d36d7f"),Color("#5d1526")]
+const CHAR:=Color(.37,.3,.27)
+const ICE:=Color(.76,.91,1.0)
+const FLASH_TIME:=.24
+const SLOW_TIME:=.4
+const MAX_FOUNTAINS:=6
+const MAX_SMOKE:=48
+const MAX_FLASHES:=4
+# Four boss finales: geyser, cleave, implode and a headless topple.
+const FINALES:=["geyser","cleave","implode","topple"]
+var fountains:Array=[]
+var smoke:Array=[]
+var flashes:Array=[]
+var due:Array=[]
+var glare:=0.0
+var quake:=0.0
+var slowmo:=0.0
+var finale:=-1
+
+static func is_boss(profile:int) -> bool:
+    if profile>=25: return Trip.entry(profile).kind==3
+    return profile in Captains.ORDER
+
+static func finale_for(profile:int) -> int:
+    return (profile*7+3)%FINALES.size()
+
+static func noise(n:int) -> float:
+    return fposmod(sin(n*12.9898)*43758.5453,1.0)
+
+# Transient effects must finish before the floor strip takes the resting artwork.
+func settled() -> bool:
+    return moving==0 and drops.is_empty() and ribbons.is_empty() and fountains.is_empty() \
+        and smoke.is_empty() and flashes.is_empty() and due.is_empty()
 
 # Draw only the new impressions once as the motion settles. Retaining the color buffer
 # means re-entry never needs to replay a history of previous rounds or read GPU pixels.
@@ -75,6 +117,14 @@ func reset_motion() -> void:
     pieces=[]
     drops=[]
     splashes=[]
+    fountains=[]
+    smoke=[]
+    flashes=[]
+    due=[]
+    glare=0.0
+    quake=0.0
+    slowmo=0.0
+    finale=-1
     moving=0
     elapsed=0.0
 
@@ -96,6 +146,8 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         elevation:float,rng:RandomNumberGenerator,variant:int=0,reduced:=false) -> void:
     if intensity==0 or not Trip.valid(profile) or Trip.material(profile)!="adult": return
     var simple:=intensity==1 or reduced
+    var finisher:bool=FINISHERS.has(motion)
+    var pattern:int=finale_for(profile) if is_boss(profile) else -1
     palette=REDS
     x=clampf(x,38,922)
     var impulse:=Vector2(155,-180)
@@ -105,7 +157,11 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         "lift": impulse=Vector2(72,-345)
         "slam": impulse=Vector2(48,-118); spread=9.1
         "burst": impulse=Vector2(65,-275); spread=10.6
-    if variant==1: impulse+=Vector2(48,-52)
+    # Armory finishers keep their own silhouette; the variant only adds a little force.
+    if finisher:
+        impulse=FINISHERS[motion][0]*(1.0+.05*variant)
+        spread=FINISHERS[motion][1]
+    elif variant==1: impulse+=Vector2(48,-52)
     elif variant==2: spread+=4.0
     elif variant==3: impulse=Vector2(230,-112) # Tumbling skid
     elif variant==4: impulse=Vector2(34,-317) # Split fountain
@@ -121,13 +177,44 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
             vel.x+=direction*84
         elif motion=="burst" and i in [3,4]: vel.y-=93
         elif motion=="slam" and i==2: vel.y=64
-        if variant==3: vel.y+=i*9
-        if variant==4: vel.x+=direction*(125 if i%2 else -125)
-        if variant==5 and i in [0,2]: vel.y=48
+        if not finisher:
+            if variant==3: vel.y+=i*9
+            if variant==4: vel.x+=direction*(125 if i%2 else -125)
+            if variant==5 and i in [0,2]: vel.y=48
+        match motion:
+            "behead":
+                # The head and cap leave high and spinning; the body slumps where it stood.
+                if i<2: vel=Vector2(direction*rng.randf_range(80,150),rng.randf_range(-560,-470))
+                elif i==2: vel=Vector2(direction*34,40)
+                elif i in [5,6]: vel=Vector2(direction*18,-26)
+            "crush":
+                vel=Vector2(vel.x*1.3,minf(vel.y,-30)*.45)
+            "skewer":
+                if i in [2,3,4]: vel.x+=direction*140
+            "rend":
+                if i in [3,4]: vel+=Vector2(direction*90,-120)
+            "burn":
+                vel.y-=60
+        match pattern:
+            0:
+                if i<2: vel=Vector2(direction*rng.randf_range(20,60),-rng.randf_range(500,560))
+            1:
+                vel=Vector2((1 if i%2 else -1)*rng.randf_range(210,290),rng.randf_range(-300,-220))
+            2:
+                vel=delta.normalized()*rng.randf_range(330,420)+Vector2(0,-160)
+            3:
+                vel=Vector2(direction*90,-500) if i<2 else Vector2(direction*rng.randf_range(40,80),-30)
         var spin:=rng.randf_range(4.5,11.0)*(-1 if vel.x>0 else 1)
+        if pattern==3 and i>=2: spin=direction*2.6
         var target_angle:float=rng.randf_range(-.22,.22)
         if i in [2,4,5,6,7]: target_angle+=PI*.5
         if rng.randf()>.5: target_angle+=PI
+        # Held layers keep the assembled pose for the X-ray beat or a boss finale.
+        var hold:=0.0
+        if not reduced:
+            if motion=="shock" and not simple: hold=FLASH_TIME
+            if pattern==2: hold=.28
+            elif pattern==3 and i>=2: hold=.7
         if reduced:
             vel=Vector2(vel.x*.32,55)
             spin=0.0
@@ -142,6 +229,10 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         part.heavy=intensity==2
         part.simple=simple
         part.reduced=reduced
+        part.hold=elapsed+hold
+        part.tint=CHAR if motion in ["shock","burn"] else (ICE if motion=="shatter" else Color.WHITE)
+        part.ribs=i==2 and (pattern>=0 or motion in ["burst","crush","rend","behead","skewer"])
+        part.guts=i==2 and (motion=="rend" or pattern==1)
         if reduced: part.angle=target_angle
         if profile>=25:
             var index:=profile-25
@@ -150,14 +241,20 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
             part.p=Vector2(x,GROUND-elevation)+(part.offset-Vector2(32,60))*Vector2(face,1)*1.65*size
         part.p.x=clampf(part.p.x,18,942)
         moving+=1
-    var height:float=19.0 if motion=="low" else 46.0
+    var height:float=19.0 if motion=="low" else (74.0 if motion=="behead" else 46.0)
     var origin:=Vector2(x,GROUND-elevation-height)
     # Leave room for each new impact even when landing accents filled the pool.
     if drops.size()>MAX_DROPS-MIN_SPRAY:
         drops=drops.slice(drops.size()-(MAX_DROPS-MIN_SPRAY))
     var requested:=MIN_SPRAY if simple else (14 if busy else (60 if motion=="burst" else 54))
+    if not simple and motion=="burn": requested/=2
+    elif not simple and motion=="shatter": requested=mini(requested,24)
     var count:=mini(MAX_DROPS-drops.size(),requested)
     var trails:=0 if simple else (1 if busy else 3+variant%3)
+    # Lightning and fire cauterize and frost locks the wound; the halberd tears long arcs.
+    if motion in ["shock","burn","shatter"]: trails=0
+    elif motion=="rend" and trails>0: trails=mini(trails+2,MAX_RIBBONS)
+    if motion=="shatter": palette=FROST
     for i in trails:
         var arc:=Vector2(impulse.x*direction,impulse.y).rotated(rng.randf_range(-.87,.87))
         if i==0: arc.x*=-1
@@ -170,9 +267,82 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
             vel=Vector2(impulse.x*direction,impulse.y).rotated(rng.randf_range(-.42,.44))
             vel*=rng.randf_range(1.08,1.61)
             if motion=="burst" and i%2: vel.x*=-1
+        # The lance and bolts leave a narrow exit spray in the direction of travel.
+        if motion=="skewer" and i%2==0: vel=Vector2(direction*rng.randf_range(240,430),rng.randf_range(-150,-30))
         if reduced: vel*=.23
         droplet(origin+Vector2(0,rng.randf_range(-17,10)),vel,rng.randf_range(1.3,4.5),i,i%3==0)
-    pool(x,GROUND+7,29*size,0,direction*22.0,true)
+    palette=REDS
+    pool(x,GROUND+7,29*size*(1.45 if motion=="crush" or pattern>=0 else 1.0),0,direction*22.0,true)
+    var body:Array=pieces.slice(pieces.size()-PIVOTS.size())
+    if pattern>=0: stage_finale(x,body,direction,size,elevation,pattern,simple,reduced,rng)
+    if simple: return
+    match motion:
+        "behead":
+            fountain(body[2],1.0,.085,direction)
+        "shock":
+            if flashes.size()>=MAX_FLASHES: flashes.pop_front()
+            flashes.append({"p":Vector2(x,GROUND-elevation),"life":FLASH_TIME,"size":size,"face":face})
+            puff(origin,6,false)
+        "burn":
+            puff(origin,10,true)
+            palette=SCORCH
+            pool(x,GROUND+8,22*size,0)
+            palette=REDS
+        "shatter":
+            shards(origin,FROST,10,direction,impulse,rng)
+        "crush":
+            shards(origin,BONE,8,direction,impulse,rng)
+            # Dark-comedy beat: now and then the blow empties the stomach first.
+            if variant%3==2: spew(body[0],direction,rng)
+    if motion in ["burst","skewer"] and not busy: shards(origin,BONE,5,direction,impulse,rng)
+
+func stage_finale(x:float,body:Array,direction:int,size:float,elevation:float,pattern:int,
+        simple:bool,reduced:bool,rng:RandomNumberGenerator) -> void:
+    finale=pattern
+    if reduced: return
+    quake=.28 if simple else .45
+    if simple: return
+    glare=.16
+    slowmo=SLOW_TIME
+    var neck:=Vector2(x,GROUND-elevation-80*size)
+    match pattern:
+        0:
+            fountain(body[2],1.1,.05,0)
+        1:
+            for side in [-1,1]:
+                if ribbons.size()>=MAX_RIBBONS: ribbons.pop_front()
+                ribbons.append({"p":neck,"v":Vector2(side*70,-560),"points":PackedVector2Array([neck]),"life":.42,"tones":REDS})
+            shards(neck,BONE,10,direction,Vector2(0,-200),rng)
+        2:
+            due.append({"at":elapsed+.28,"p":Vector2(x,GROUND-elevation-50*size),"count":44})
+        3:
+            fountain(body[2],.9,.07,direction)
+
+func fountain(part:Dictionary,life:float,beat:float,lean:int) -> void:
+    if fountains.size()>=MAX_FOUNTAINS: fountains.pop_front()
+    fountains.append({"part":part,"life":life,"beat":beat,"clock":0.0,"count":0,"lean":lean*.35})
+
+func shards(origin:Vector2,tones:Array,count:int,direction:int,impulse:Vector2,rng:RandomNumberGenerator) -> void:
+    palette=tones
+    for i in count:
+        if drops.size()>=MAX_DROPS: break
+        var vel:=Vector2(direction*impulse.x*.6+rng.randf_range(-190,190),rng.randf_range(-330,-120))
+        droplet(origin+Vector2(rng.randf_range(-8,8),rng.randf_range(-12,6)),vel,rng.randf_range(1.6,2.8),i,i%2==0)
+    palette=REDS
+
+func spew(head:Dictionary,direction:int,rng:RandomNumberGenerator) -> void:
+    palette=BILE
+    for i in 8:
+        if drops.size()>=MAX_DROPS: break
+        droplet(head.p,Vector2(direction*rng.randf_range(110,210),rng.randf_range(-260,-150)),2.0+i%3*.6,i,i%2==0)
+    palette=REDS
+
+func puff(origin:Vector2,count:int,embers:bool) -> void:
+    for i in count:
+        if smoke.size()>=MAX_SMOKE: smoke.pop_front()
+        var n:=noise(int(origin.x)*3+i+smoke.size())
+        smoke.append({"p":origin+Vector2((n-.5)*34,-(i%3)*8),"v":Vector2((n-.5)*40,-38-22*n),
+            "life":.9+.5*n,"max":.9+.5*n,"r":5+4*n,"ember":embers and i%2==0})
 
 func impact(pos:Vector2,profile:int,facing:int,variant:int,rng:RandomNumberGenerator) -> void:
     if intensity<2 or not Trip.valid(profile) or Trip.material(profile)!="adult": return
@@ -219,7 +389,12 @@ func landing(part:Dictionary) -> void:
         droplet(pos,Vector2(dx+drift*2,-vy),1.8+(j%3)*.65,j,j%3==0)
 
 func tick(dt:float) -> void:
-    if moving==0 and drops.is_empty() and ribbons.is_empty(): return
+    glare=maxf(0.0,glare-dt)
+    if settled(): return
+    # A boss finale briefly slows only the remains, never the fight clock.
+    if slowmo>0:
+        slowmo-=dt
+        dt*=.5
     elapsed+=dt
     for arc in ribbons:
         arc.life-=dt
@@ -228,8 +403,19 @@ func tick(dt:float) -> void:
         arc.points.append(arc.p)
         if arc.points.size()>10: arc.points.remove_at(0)
     ribbons=ribbons.filter(func(a):return a.life>0 and a.p.y<GROUND)
+    pump(dt)
+    for s in smoke:
+        s.life-=dt
+        s.p+=s.v*dt
+        s.r+=dt*(3.0 if s.ember else 13.0)
+    smoke=smoke.filter(func(s):return s.life>0)
+    for f in flashes: f.life-=dt
+    flashes=flashes.filter(func(f):return f.life>0)
+    for d in due:
+        if elapsed>=d.at: ring(d)
+    due=due.filter(func(d):return elapsed<d.at)
     for part in pieces:
-        if part.rest: continue
+        if part.rest or part.get("hold",0.0)>elapsed: continue
         palette=part.tones
         part.v.y+=977.0*dt
         part.p+=part.v*dt
@@ -273,6 +459,58 @@ func tick(dt:float) -> void:
             drops[i]=drops.back()
             drops.pop_back()
 
+# Arterial pulses from a severed neck follow the torso as it falls and lies down.
+func pump(dt:float) -> void:
+    for f in fountains:
+        f.life-=dt
+        f.clock+=dt
+        var part:Dictionary=f.part
+        var neck:Vector2=part.p+(JOINTS[2]*part.size).rotated(part.angle)
+        var up:=Vector2.UP.rotated(part.angle+f.lean)
+        var carry:Vector2=Vector2.ZERO if part.rest or part.get("hold",0.0)>elapsed else part.v*.4
+        while f.clock>=f.beat:
+            f.clock-=f.beat
+            f.count+=1
+            if drops.size()>=MAX_DROPS-MIN_SPRAY: continue
+            palette=REDS
+            var strength:float=(1.0 if f.count%3==1 else .7)*minf(1.0,maxf(f.life,0.0)*1.6+.35)
+            for k in 2:
+                var n:=noise(f.count*5+k)
+                droplet(neck,up.rotated((n-.5)*.5)*(300.0+170.0*n)*strength+carry,1.6+2.2*n,f.count+k,k==0)
+    fountains=fountains.filter(func(f):return f.life>0)
+
+func ring(d:Dictionary) -> void:
+    palette=REDS
+    for i in d.count:
+        if drops.size()>=MAX_DROPS: break
+        var n:=noise(i+int(d.p.x))
+        droplet(d.p,Vector2.from_angle(TAU*i/d.count)*(250.0+140.0*n)+Vector2(0,-110),1.7+2.2*n,i,i%3==0)
+    glare=maxf(glare,.1)
+
+# One cartoon X-ray pulse for the Thunder Hammer: no strobing, a single fade in and out.
+static func xray(canvas:Node2D,fl:Dictionary) -> void:
+    var a:float=clampf(sin(PI*(1.0-fl.life/FLASH_TIME)),0.0,1.0)
+    canvas.draw_set_transform(fl.p,0,Vector2(fl.face,1)*fl.size)
+    var shade:=Color(.02,.04,.08,.55*a)
+    canvas.draw_circle(Vector2(0,-104),15,shade)
+    canvas.draw_rect(Rect2(-18,-92,36,50),shade)
+    canvas.draw_rect(Rect2(-14,-42,28,42),shade)
+    for pass_index in 2:
+        var width:float=6.0 if pass_index==0 else 2.4
+        var c:=Color(.45,.9,1,.34*a) if pass_index==0 else Color(.93,1,1,.95*a)
+        canvas.draw_line(Vector2(0,-92),Vector2(0,-44),c,width)
+        canvas.draw_line(Vector2(-13,-88),Vector2(13,-88),c,width)
+        canvas.draw_line(Vector2(-9,-44),Vector2(9,-44),c,width)
+        for side in [-1,1]:
+            canvas.draw_line(Vector2(13*side,-88),Vector2(24*side,-56),c,width)
+            canvas.draw_line(Vector2(7*side,-44),Vector2(10*side,-2),c,width)
+        for r in 4:
+            canvas.draw_arc(Vector2(0,-86+r*8),11.0-r,PI*.12,PI*.88,8,c,width*.7)
+    canvas.draw_circle(Vector2(0,-104),9.5,Color(.93,1,1,.95*a))
+    for side in [-1,1]:
+        canvas.draw_circle(Vector2(3.5*side,-105),2.4,Color(0,0,0,a))
+    canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
 static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) -> void:
     for mark in marks:
         # The retained image uses the final width even if the player leaves early.
@@ -295,14 +533,26 @@ static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) ->
         canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
     for part in parts:
         canvas.draw_set_transform(part.p,part.angle,part.size)
+        var tint:Color=part.get("tint",Color.WHITE)
         if part.has("offset"):
-            canvas.draw_texture_rect_region(LAYERS,Rect2(-part.offset*1.65,Vector2.ONE*105.6),part.source)
+            canvas.draw_texture_rect_region(LAYERS,Rect2(-part.offset*1.65,Vector2.ONE*105.6),part.source,tint)
         else:
-            canvas.draw_texture_rect_region(PARTS,Rect2(-40,-40,80,80),part.source)
+            canvas.draw_texture_rect_region(PARTS,Rect2(-40,-40,80,80),part.source,tint)
         var joint:Vector2=JOINTS[part.slot]
         if joint!=Vector2.ZERO:
-            canvas.draw_circle(joint,4.4,REDS[2])
-            canvas.draw_circle(joint+Vector2(.5,-1),2.6,REDS[1])
+            canvas.draw_circle(joint,4.4,REDS[2]*tint)
+            canvas.draw_circle(joint+Vector2(.5,-1),2.6,REDS[1]*tint)
+            # Full effects show the cut bone in the middle of each severed joint.
+            if part.heavy: canvas.draw_circle(joint+Vector2(.8,-1.2),1.3,BONE[0]*tint)
+        if part.get("guts",false):
+            var rope:=PackedVector2Array()
+            for k in 7: rope.append(Vector2(-6+sin(k*1.3+part.style)*5,8+k*4.2))
+            canvas.draw_polyline(rope,GUTS[2],5.5)
+            canvas.draw_polyline(rope,GUTS[0],3.8)
+            canvas.draw_polyline(rope,GUTS[1],1.4)
+        if part.get("ribs",false) and part.heavy:
+            for r in 3:
+                canvas.draw_arc(Vector2(3,-9+r*5),6.5-r*.8,PI*.12,PI*.88,6,BONE[r%2]*tint,1.6)
         if part.slot==2:
             if part.heavy:
                 canvas.draw_texture_rect_region(DETAILS,Rect2(-12,-15,24,24),Rect2(256,0,32,32))
@@ -333,6 +583,11 @@ func paint(canvas:Node2D,arena:int) -> void:
             canvas.draw_circle(d.p,4.3,MUD[1])
             canvas.draw_circle(d.p-Vector2(1,2),1.8,MUD[3])
             continue
+        if d.tones==BONE or d.tones==FROST:
+            var axis:Vector2=d.v.normalized()*d.radius*2.2
+            canvas.draw_line(d.p-axis,d.p+axis,d.tones[2],d.radius*1.5)
+            canvas.draw_line(d.p-axis*.7,d.p+axis*.7,d.tones[1],d.radius*.8)
+            continue
         if crowded and d.radius<3.5:
             canvas.draw_rect(Rect2(d.p,Vector2(3,4)),d.color)
             continue
@@ -341,3 +596,8 @@ func paint(canvas:Node2D,arena:int) -> void:
         if d.radius>=3.6:
             canvas.draw_circle(tail.lerp(d.p,-.36),d.radius*.52,d.color)
         canvas.draw_circle(d.p,d.radius,d.color)
+    for s in smoke:
+        var fade:float=clampf(s.life/s.max,0.0,1.0)
+        if s.ember: canvas.draw_circle(s.p,1.6+fade,Color(1,.55+.3*fade,.15,fade))
+        else: canvas.draw_circle(s.p,s.r,Color(.16,.14,.13,.42*fade))
+    for f in flashes: xray(canvas,f)

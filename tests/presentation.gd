@@ -103,6 +103,13 @@ func run_checks() -> void:
             if slot in [0,1,9]: game.shop_key(KEY_T)
             await process_frame
             check(game.inventory.coins==11210,"previews never debit")
+        if game.page>=4:
+            await snap("armory-page%d"%(game.page+1))
+            # Every card name fits its card at the size it is drawn.
+            for item in game.Armory.PAGES[game.page]:
+                var label:String=game.shop_view.title_for(item)
+                var size:int=game.shop_view.fit(game,label,17,159)
+                check(game.headline.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x<=159,"card name fits: "+label)
         game.shop_key(KEY_E)
     tap(4,Vector2(414,139),true)
     check(game.selection==19 and game.page==1,"preview G'lorp")

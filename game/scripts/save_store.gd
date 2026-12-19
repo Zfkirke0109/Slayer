@@ -3,23 +3,34 @@ extends RefCounted
 ## A full campaign and inventory are well under 8 KiB.
 const MAX_BYTES=65536
 
+# A full save uses about twenty brackets. The cap bounds parser depth even if the
+# quote tracking below were ever confused, e.g. by a quote inside a comment.
+const MAX_BRACKETS:=64
+
 static func plain(text:String) -> bool:
     # Reject Variant constructors before ConfigFile can interpret them. Braces
     # inside strings do not count towards the array/dictionary nesting limit.
     if text.is_empty() or "(" in text or ")" in text: return false
+    if text.count("[")+text.count("{")>MAX_BRACKETS: return false
     var quoted:=false
     var escaped:=false
+    var comment:=false
     var depth:=0
     for c in text:
-        if escaped:
+        # ConfigFile ignores everything after an unquoted ';' up to the line end, so a
+        # quote there must not toggle string state and hide the nesting that follows.
+        if comment:
+            if c=="\n": comment=false
+        elif escaped:
             escaped=false
         elif quoted and c=="\\":
             escaped=true
         elif c=='"':
             quoted=not quoted
         elif not quoted:
-            if c in ["[","{"]: depth+=1
-            if c in ["]","}"]: depth-=1
+            if c==";": comment=true
+            elif c in ["[","{"]: depth+=1
+            elif c in ["]","}"]: depth-=1
             if depth<0 or depth>6: return false
     return depth==0 and not quoted
 

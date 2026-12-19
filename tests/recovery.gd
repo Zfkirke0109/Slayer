@@ -20,7 +20,10 @@ func _initialize() -> void:
     call_deferred("run")
 
 func run() -> void:
-    for bad in ["","[watch]\nbest={","[watch]\nbest=Vector2(4,9)","[watch]\nbest="+"[".repeat(20)+"]".repeat(20),"[watch]\n"+" ".repeat(Store.MAX_BYTES),"[unknown]\na=true"]:
+    for bad in ["","[watch]\nbest={","[watch]\nbest=Vector2(4,9)","[watch]\nbest="+"[".repeat(20)+"]".repeat(20),"[watch]\n"+" ".repeat(Store.MAX_BYTES),"[unknown]\na=true",
+            # A quote inside a comment must not hide deep nesting from the depth check.
+            "[watch]\n; \"\nbest="+"[".repeat(20)+"]".repeat(20)+"\n; \"",
+            "[watch]\nbest=["+"[1],".repeat(70)+"1]"]:
         put(bad)
         check(Store.read(path)==null,"reject invalid save")
     for value in [INF,-INF,NAN,1e32,9223372036854775807,"9".repeat(300),{},[],true]:
@@ -57,11 +60,52 @@ func run() -> void:
     await process_frame
     DirAccess.remove_absolute(path)
     test_io()
+    test_outfit_saves()
     test_legacy_pair()
     await test_pending()
     test_rewards()
     print("Save migration, interrupted writes, replay and rewards, ",checks," checks, ",failures," failures")
     quit(int(failures>0))
+
+# 2.1.5 outfitter pieces round-trip, a full legitimate save stays under the bracket cap,
+# and a 2.1.4 save without the new key keeps every purchase and unlock.
+func test_outfit_saves() -> void:
+    var full:=Shop.new()
+    full.coins=987654
+    for item in Shop.ITEMS:
+        if not full.owned.has(item.key): full.owned.append(item.key)
+    for piece in Shop.Arsenal.OUTFIT: full.outfit.append(piece.key)
+    for route in Shop.Routes.ROUTES.size():
+        full.records[str(route)]=29
+        full.ahead[str(route)]=[31,33]
+        full.last_maps[str(route)]="xmas_02"
+    var cfg:=ConfigFile.new()
+    cfg.set_value("watch","best",123456)
+    full.write_to(cfg)
+    var text:=cfg.encode_to_text()
+    check(Store.plain(text) and text.count("[")+text.count("{")<=Store.MAX_BRACKETS/2,"full save well inside the bracket cap")
+    var store:=Store.new()
+    var file:=path+".outfit"
+    check(store.write(file,cfg)==OK,"write full save")
+    var back:=Shop.new()
+    back.restore(Store.read(file))
+    check(back.outfit==full.outfit and back.owned.size()==Shop.ITEMS.size() and back.coins==987654,"outfit and arsenal round-trip")
+    var legacy:=ConfigFile.new()
+    legacy.set_value("shop","coins",4321)
+    var bought:=["sword",Shop.ITEMS[3].key,Shop.ITEMS[6].key,Shop.ITEMS[20].key,Shop.ITEMS[36].key]
+    legacy.set_value("shop","owned",bought)
+    legacy.set_value("shop","equipped",Shop.ITEMS[20].key)
+    legacy.set_value("routes","records",{"5":12})
+    var old_bag:=Shop.new()
+    old_bag.restore(legacy)
+    check(old_bag.outfit.is_empty() and bought.all(func(k): return old_bag.owned.has(k)) and old_bag.coins==4321 and old_bag.item().key==Shop.ITEMS[20].key,"2.1.4 save keeps purchases")
+    var unknown:=ConfigFile.new()
+    unknown.set_value("shop","owned",["sword"])
+    unknown.set_value("shop","outfit",["hood","nonsense",7,"hood"])
+    var odd:=Shop.new()
+    odd.restore(unknown)
+    check(odd.outfit==["hood"],"outfit keeps known pieces once")
+    DirAccess.remove_absolute(file)
 
 # Use real temporary files while controlling just the failing operation.
 class FaultStore extends Store:

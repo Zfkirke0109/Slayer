@@ -247,7 +247,9 @@ func _initialize() -> void:
         check(group.size()>0 and group.size()<=10,"valid shop page")
         catalog.append_array(group)
     catalog.sort()
-    check(catalog==range(37),"every slot displayed exactly once")
+    var slots:Array=range(M.Armory.ITEMS.size())
+    for i in M.Arsenal.OUTFIT.size(): slots.append(M.Arsenal.OUTFIT_BASE+i)
+    check(catalog==slots,"every slot displayed exactly once")
     for slot in [9,10,18,19]:
         var single=M.Armory.new()
         single.coins=M.Armory.ITEMS[slot].price

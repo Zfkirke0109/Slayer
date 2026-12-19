@@ -34,7 +34,9 @@ var groups:Array=[]
 var positions:Dictionary={}
 
 func _init() -> void:
-    groups=[[-1]+M.PATROL_IDS,[],[],[],[],range(M.Armory.ITEMS.size()),range(G.FIRST,G.FIRST+G.TROPHIES.size()),[],[],[]]
+    var armory:Array=range(M.Armory.ITEMS.size())
+    for i in M.Arsenal.OUTFIT.size(): armory.append(M.Arsenal.OUTFIT_BASE+i)
+    groups=[[-1]+M.PATROL_IDS,[],[],[],[],armory,range(G.FIRST,G.FIRST+G.TROPHIES.size()),[],[],[]]
     for i in E.ORDER.size():
         var id:=E.boss(i)
         if id<0: continue
@@ -94,7 +96,7 @@ func card_rect(i: int) -> Rect2:
     return Rect2(24+462*(i%2),132+110*(i/2),450,102)
 
 func inspect(h,index: int) -> void:
-    if section in[5,6] or index>=groups[section].size(): return
+    if section==6 or index>=groups[section].size(): return
     action=false
     facing=1
     focus_index=index
@@ -129,7 +131,7 @@ func key(h,k:int) -> void:
         KEY_RIGHT,KEY_PAGEDOWN: turn(h,1)
         KEY_ENTER,KEY_SPACE:
             if focus_index>=0: action= not action
-            elif section in[5,6]: turn(h,1)
+            elif section==6: turn(h,1)
             else: inspect(h,leaf*PAGE)
         KEY_T:
             if focus_index>=0: facing*=-1
@@ -184,23 +186,35 @@ func card(h,id:int,x:int,y:int) -> void:
     var feature:String
     var note:String
     if section in [5,6]:
-        title=G.label(id)
-        if id>=G.RANGED:
+        title=G.label(id) if section==6 else M.Armory.entry(id).name
+        if section==6 and id>=G.RANGED:
             var index:=160+id-G.RANGED-T.FIRST
             var tile:=Vector2((index%4*8+7)*64,(index/4)*64)
 
             var region: Rect2=RANGED_ICONS[id-G.RANGED]
             h.draw_texture_rect_region(LAYERS,Rect2(x+9,y+5,92,92),Rect2(tile+region.position,region.size))
             detail="Enemy only   /   All three ranks"
+        elif large:
+            var outfit:=M.Arsenal.is_outfit(id)
+            var span:float=56.0 if outfit else float(h.ShopView.SPAN[id])
+            var zoom:=2.4 if outfit else minf(2.3,300.0/(span+12))
+            h.paint_gear(id,Vector2(209-(56.0 if outfit else span*.45)*zoom,293),0 if outfit or id==6 else -.28,zoom)
         else:
             h.paint_gear(id,Vector2(x+17,y+59),0 if id==6 else -.37,.72)
         if section==5:
-            var a:Dictionary=M.Armory.ITEMS[id]
-            detail="Damage %d    Reach %d    %.2f s"%[h.m.power+a.bonus,a.reach,a.delay*h.m.interval_factor]
+            var a:Dictionary=M.Armory.entry(id)
+            if M.Arsenal.is_outfit(id):
+                detail="Outfitter   /   "+a.kind
+            else:
+                detail="Damage %d    Reach %d    %.2f s"%[h.m.power+a.bonus,a.reach,a.delay*h.m.interval_factor]
             feature=a.perk
-            note="Clear Keep %02d"%a.unlock if a.get("unlock",0)>0 else ("%d coins"%a.price if a.price else "Starting weapon")
-            if h.inventory.owned.has(a.key): note+="   /   "+("Equipped" if h.inventory.equipped==id else "Owned")
+            note="%d coins"%a.price if a.price else ("Clear Keep %02d"%a.unlock if a.get("unlock",0)>0 else "Starting weapon")
+            if a.get("rank",0)>0: note+="   /   Unlocks at round %d"%a.rank
+            elif a.get("unlock",0)>0 and a.price: note="Clear Keep %02d"%a.unlock
+            if h.inventory.has(id): note+="   /   "+("Equipped" if h.inventory.equipped==id else "Owned")
             if h.ShopView.ORIGINALS.has(a.key): title+="   ·   "+h.shop_view.title_for(id)
+            if large and a.has("lore"):
+                h.draw_multiline_string(h.font,Vector2(436,366),a.lore,HORIZONTAL_ALIGNMENT_LEFT,462,17,4,h.PAPER)
         else:
             for tier in G.TIERS.size():
                 if id in G.TIERS[tier]: detail="Enemy only   /   From round %d"%G.START[tier]
@@ -294,6 +308,6 @@ func paint(h) -> void:
         var cell:=card_rect(i)
         card(h,groups[section][index],int(cell.position.x),int(cell.position.y))
     var label:="%s    /    %d entries       ·       %d of %d"%[TABS[section],groups[section].size(),leaf+1,pages()]
-    var gear:=section in[5,6]
+    var gear:=section==6
     h.words(210,502 if gear else 490,label,18,SEA,true,540,HORIZONTAL_ALIGNMENT_CENTER)
-    if not gear: h.words(210,515,"Tap a card to inspect the character",15,h.PAPER,false,540,HORIZONTAL_ALIGNMENT_CENTER)
+    if not gear: h.words(210,515,"Tap a card to inspect the equipment" if section==5 else "Tap a card to inspect the character",15,h.PAPER,false,540,HORIZONTAL_ALIGNMENT_CENTER)

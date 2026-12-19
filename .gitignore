@@ -4,7 +4,17 @@
 local.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.p8
+key.properties
+keystore.properties
+signing.properties
+.env
 *.apk
+*.aab
+*.idsig
 android/app/src/main/assets/*.pck
 
 __pycache__/

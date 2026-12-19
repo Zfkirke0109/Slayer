@@ -98,6 +98,8 @@ func reset(m) -> void:
     raid_done=false
     var n:int=m.stage
     map_index=location(route,n,offset)
+    # River and relay rounds use expansion maps, so their marks must not land on a classic arena strip.
+    if route==6 and map_index>=0: m.arena=Endless.CLASSIC_COUNT+map_index
     arrival=3.2 if route==5 and n%5==0 else 0.0
     if route==Story.ROUTE:
         arrival=4.4 if n in Story.STARTS else 3.4

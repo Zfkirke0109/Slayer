@@ -18,6 +18,10 @@ const COMMAND=preload("res://art/command.png")
 const Knockout=preload("res://scripts/knockout.gd")
 const ShopView=preload("res://scripts/armory_view.gd")
 var shop_view=ShopView.new()
+const ArsenalView=preload("res://scripts/arsenal_view.gd")
+var arsenal_view=ArsenalView.new()
+const RelicBlast=preload("res://scripts/relic_blast.gd")
+var relic_blast=RelicBlast.new()
 const PAGE_SIZE=10
 const BUY_ACTION=PAGE_SIZE
 const CONTINUE_ACTION=PAGE_SIZE+1
@@ -42,7 +46,12 @@ const SOUNDS = {"whirr":preload("res://audio/whirr.wav"),"brake":preload("res://
     "cut":preload("res://audio/cut.wav"),"hit":preload("res://audio/hit.wav"),
     "jump":preload("res://audio/jump.wav"),"hurt":preload("res://audio/hurt.wav"),"dash":preload("res://audio/dash.wav"),
     "chime":preload("res://audio/chime.wav"),"upgrade":preload("res://audio/upgrade.wav"),
-    "warning":preload("res://audio/warning.wav"),"fall":preload("res://audio/fall.wav")}
+    "warning":preload("res://audio/warning.wav"),"fall":preload("res://audio/fall.wav"),
+    "cleave":preload("res://audio/cleave.wav"),"rattle":preload("res://audio/rattle.wav"),"thunder":preload("res://audio/thunder.wav"),
+    "twang":preload("res://audio/twang.wav"),"boom":preload("res://audio/boom.wav"),"rasp":preload("res://audio/rasp.wav"),
+    "shatter":preload("res://audio/shatter.wav"),"crack":preload("res://audio/crack.wav"),"charge":preload("res://audio/charge.wav"),
+    "clank":preload("res://audio/clank.wav"),"thud":preload("res://audio/thud.wav"),"clang":preload("res://audio/clang.wav"),
+    "sever":preload("res://audio/sever.wav"),"relic":preload("res://audio/relic.wav")}
 const PAPER = Color("#f7e8c9")
 const AMBER = Color("#ffb56b")
 const INK = Color("#102328")
@@ -164,12 +173,15 @@ func reset_watch(route:=0,number:=0,offset:=0) -> void:
     bells.stop()
     m=Model.new()
     m.bag=inventory
+    arsenal_view.clear()
+    relic_blast.clear()
     pickups.clear()
     swap_hint=0.0
     patrol_floor.clear()
     post_floor.clear()
     knockout=patrol_floor
     if not m.to_chapter(route,number,offset): m.start_stage(0)
+    m.wear_outfit()
     patrol_floor.intensity=effects
     post_floor.intensity=effects
     hitstop=0.0
@@ -226,6 +238,7 @@ func sync_music(dt:float) -> void:
 func cue(name:String) -> void:
     if not audio_output: return
     if name=="pulse": name="hit"
+    if name=="freeze": name="shatter"
     if name=="cut" and inventory.equipped in [6,20]:
         if muted: return
         if not engine.playing:
@@ -237,6 +250,9 @@ func cue(name:String) -> void:
     if name=="cut":
         pitch=.85+inventory.equipped*.013
         if inventory.equipped>20: name="whip"
+        if inventory.item().has("cue"):
+            name=inventory.item().cue
+            pitch=1.0
         match inventory.item().key:
             "mower": name="mower"
             "comet","claw","prism": name="hatch"
@@ -267,6 +283,7 @@ func clear_round() -> void:
     post_floor.clear()
     knockout=patrol_floor
     winter.clear()
+    relic_blast.clear()
     pickups.clear()
     dust.clear()
     release_inputs()
@@ -302,10 +319,22 @@ func consume_events() -> void:
             release_inputs()
             swap_hint=0
             cue("warning" if name=="faceoff" else "smash")
+        elif name=="arc" or name=="blast":
+            arsenal_view.event(self,e)
+            if name=="blast": sparks(e[1],e[2]+10,12,Color("#ff9a3c"))
         elif name=="down":
             if falls==0: cue("coin")
-            var variant:int=(e[9]+e[10]+e[4]+m.kills+["low","sweep","slam","lift","burst"].find(e[7]))%6
+            var variant:int=posmod(e[9]+e[10]+e[4]+m.kills+["low","sweep","slam","lift","burst"].find(e[7]),6)
             winter.react(self,e,variant,falls==0)
+            # Adult finishers: the greatsword execution and boss finales get the sever sound.
+            if effects!=0 and Trip.material(e[4])=="adult" and (e[7]=="behead" or knockout.quake>0): cue("sever")
+            if knockout.quake>0:
+                if not reduced: shake=maxf(shake,knockout.quake)
+                knockout.quake=0.0
+            # The Dreidel keeps its intact fall; the explosion is drawn around it.
+            if Trip.material(e[4])=="relic":
+                relic_blast.start(Vector2(clampf(e[1],40,920),Model.GROUND-e[8]-40),effects,reduced)
+                if effects!=0: cue("relic")
             falls+=1
             # Stack nearby payouts above the spray when one attack clears a group.
             var pos:=Vector2(clampf(e[1]-17,27,880),Model.GROUND-e[2]-28)
@@ -357,7 +386,10 @@ func _physics_process(dt:float) -> void:
         fps_time=0.0
         fps_sample=Engine.get_frames_per_second()
     if m.mode==Model.Mode.SHOP: shop_view.tick(self,dt)
-    if m.mode in [Model.Mode.PLAY,Model.Mode.LOST]: winter.tick(self,dt)
+    if m.mode in [Model.Mode.PLAY,Model.Mode.LOST]:
+        winter.tick(self,dt)
+        arsenal_view.tick(dt)
+        relic_blast.tick(dt)
     if m.mode==Model.Mode.PLAY:
         var left=held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
         var right=held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
@@ -386,7 +418,7 @@ func _physics_process(dt:float) -> void:
             else: commit_best()
     if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE,Model.Mode.ROUTES]:
         knockout.tick(dt)
-        if knockout.moving==0 and knockout.drops.is_empty() and knockout.ribbons.is_empty() and (not knockout.pieces.is_empty() or not knockout.splashes.is_empty()):
+        if knockout.settled() and (not knockout.pieces.is_empty() or not knockout.splashes.is_empty()):
             knockout.archive(self,m.arena)
         shake=maxf(0,shake-dt)
         for coin in pickups:
@@ -724,6 +756,7 @@ func game_world() -> void:
             draw_line(Vector2(px,121),Vector2(px,157),hue,4)
     knockout.paint(self,m.arena)
     winter.paint_reactions(self)
+    relic_blast.paint(self)
     shadow_at(m.x,26,m.footing)
     for e in m.enemies:
         if e.hp<=0: continue
@@ -768,6 +801,7 @@ func game_world() -> void:
             for side in[-1,1]: draw_line(p,p+Vector2(-13*signf(b.v),side*7),PAPER,3)
         elif b.slot==27: winter.gear(self,27,p-Vector2(32,0),0,0.4,1,int(local_time*20))
         else: draw_circle(p,6,PAPER)
+    arsenal_view.world(self)
     for egg in m.eggs:
         var center=Vector2(egg.x,Model.GROUND-egg.h)
         draw_set_transform(center,local_time*4,Vector2.ONE)
@@ -790,8 +824,13 @@ func game_world() -> void:
     for part in dust:
         draw_line(part.p,part.p-part.v*.035,part.color,2)
     if shake>.10 and not reduced and effects>0: draw_rect(Rect2(0,0,960,540),Color(.83,.42,.18,.045))
+    # One boss-finale flash over the whole frame; reduced motion never sets it.
+    if knockout.glare>0 and not reduced: draw_rect(Rect2(0,0,960,540),Color(1,.97,.9,minf(.38,knockout.glare*2.4)))
 
 func paint_gear(index:int,anchor:Vector2,angle:float,zoom:float,face:int=1,length_scale:float=1.0) -> void:
+    if (index>=Model.Arsenal.FIRST and index<Armory.ITEMS.size()) or Model.Arsenal.is_outfit(index):
+        arsenal_view.paint(self,index,anchor,angle,zoom,face,length_scale)
+        return
     if index==6 or index>=20:
         winter.gear(self,index,anchor,angle,zoom,face,0)
         return
@@ -819,6 +858,9 @@ func held_gear() -> void:
     var extension:=1.0
     if m.switch_time>.16 and m.old_item>=0 and not active:
         paint_gear(m.old_item,hand,.75*(.28-m.switch_time)/.12,clampf((m.switch_time-.16)/.12,.1,1),m.facing)
+        return
+    if inventory.equipped>=Model.Arsenal.FIRST:
+        arsenal_view.held(self,inventory.equipped,hand,active,progress)
         return
     if inventory.equipped==6 or inventory.equipped>=20:
         if inventory.equipped==6 and m.ducking: hand=Vector2(m.x+15*m.facing,Model.GROUND-m.height-47)
@@ -914,7 +956,7 @@ func hud() -> void:
     for coin in pickups:
         var p:Vector2=coin.p
         coin_mark(p)
-        var top_roll:bool=coin.amount==Armory.MAX_BOUNTY
+        var top_roll:bool=coin.amount>=Armory.MAX_BOUNTY
         if top_roll:
             draw_arc(p,14+(1-coin.life)*9,0,TAU,22,Color(1,.79,.29,coin.life),2)
         var amount:String="+%d"%coin.amount
