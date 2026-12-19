@@ -16,7 +16,9 @@ const ORDER=[
     "castle_stage_20", "castle_stage_21", "ny_03", 7, "xmas_04", "castle_stage_22",
     "castle_stage_23", "castle_stage_24", "castle_stage_25",
     "castle_stage_26", "hanukkah_04", 8, "castle_stage_27", "ny_04", "castle_stage_28",
-    "mix_03", "castle_stage_29", "castle_stage_30"
+    "mix_03","castle_stage_29","castle_stage_30",
+    "river_01","river_02","river_03","river_04","river_05",
+    "relay_01","relay_02","relay_03","relay_04","relay_05"
 ]
 const FROSTFALL=4
 const CLASSIC_COUNT=9
@@ -28,6 +30,35 @@ const FIRST_OFFICER=149
 const SCRIBE=154
 const FIRST_RANGER=155
 const VESPER=170
+const RIVER=45
+const CREWS=171
+const MASTERS=201
+const RELAY=50
+const FESTIVE=206
+const HOUSE=224
+const TRAIL=236
+const CHIEFS=246
+
+
+static func local_pair(area: int,round_index: int) -> Array:
+    var first: int
+    if area<0 or area>=RIVER: return[]
+    if area>=15:
+        first=HOUSE+2*((area-15)/5)
+    else:
+        var season:=area/4 if area<12 else (area-12+round_index)%3
+        first=FESTIVE+season*6+2*posmod(area%4+round_index,3)
+    return[first,first+1]
+
+static func trail_crew(area: int) -> Array:
+    var index:=area-RELAY
+    var first:=TRAIL+2*index
+    var other:=TRAIL+2*((index+2)%5)
+    return[first,first+1,other,other+1,183+index,195+index]
+
+static func crew(area: int) -> Array:
+    var first:=CREWS+6*(area-RIVER)
+    return range(first,first+6)
 
 static var by_id:=index_maps()
 
@@ -50,14 +81,22 @@ static func title(pos:int,names:Array) -> String:
     var index:=expansion(pos)
     return Data.LEVELS[index].name if index>=0 else names[ORDER[pos]]
 
+static func festival_boss(area: int) -> int:
+
+    if area==5: return 52
+    if area==7: return 50
+    return FIRST_HOLIDAY+14*(area/4)+10+area%4
+
 static func boss(pos:int) -> int:
     if ORDER[pos] is int and ORDER[pos]==7: return SCRIBE
     if pos<3*Captains.ORDER.size() and pos%3==2:
         return Captains.profile(pos)
     var area:=expansion(pos)
     if area<0: return -1
+    if area>=RELAY: return CHIEFS+area-RELAY
+    if area>=RIVER: return MASTERS+area-RIVER
     if area==14: return VESPER
-    if area<12: return FIRST_HOLIDAY+14*(area/4)+10+area%4
+    if area<12: return festival_boss(area)
     if area>=15 and (area-15)%5==4: return FIRST_WING_BOSS+(area-15)/5
     return -1
 
@@ -71,7 +110,11 @@ static func boss_name(id:int) -> String:
 static func visitors(pos:int,lap:int) -> Array:
     var area:=expansion(pos)
     var ids:Array=[]
-    if area>=15:
+    if area>=RELAY:
+        ids=trail_crew(area)
+    elif area>=RIVER:
+        ids=crew(area)
+    elif area>=15:
         var room:=area-15
         var wing:=FIRST_KEEP+10*(room/5)
         ids=[FIRST_KEEP+2*room,FIRST_KEEP+2*room+1]
@@ -82,6 +125,8 @@ static func visitors(pos:int,lap:int) -> Array:
     elif area>=12:
         for season in 3:
             ids.append(FIRST_HOLIDAY+season*14+(area+lap+season*3)%10)
+    if area>=0 and area<RIVER:
+        ids=local_pair(area,lap)+ids
     # Two distinct Blackthorn guests on each mixed patrol. Advance their pair
     # from lap to lap, but do not change the scripted tutorial or Frostfall.
     var pair:=(pos+lap)%8

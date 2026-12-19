@@ -19,7 +19,7 @@ func stage_title(number:int) -> String:
     if trip.route==0:
         return Endless.title(Endless.position(number,trip.offset),NAMES)
     if trip.route==Trip.Story.ROUTE: return Trip.Story.title(number,NAMES)
-    if trip.route==6: return NAMES[number%NAMES.size()]
+    if trip.route==6 and number not in Trip.RIVER_ROUNDS and number not in Trip.RELAY_ROUNDS: return NAMES[number%NAMES.size()]
     return trip.title(number)
 
 func blocked() -> bool:
@@ -30,8 +30,7 @@ func grounded() -> bool:
 
 func to_chapter(route:int,number:int,first_map:int=0) -> bool:
     if route<0 or route>=Trip.ROUTES.size() or number<0 or number>=Trip.length(route): return false
-    if route==5 and bag.endless_record<Trip.KEEP_AT: return false
-    if number>int(bag.records.get(str(route),0)) or (route==0 and number>0): return false
+    if route==0 and number>0: return false
     trip.route=route
     trip.offset=posmod(first_map,Endless.ORDER.size()) if route==0 else first_map
     if route==5 or number>0:
@@ -74,7 +73,7 @@ func leave_shop() -> void:
 
 func buy(index:int) -> bool:
     if mode != Mode.SHOP or not bag.purchase(index): return false
-    emit_cue("upgrade", x)
+    emit_cue("upgrade",x)
     return true
 
 const NAMES = ["Lantern Clearing", "Blackwater Jetty", "Hollow Bell Tower",
@@ -210,8 +209,8 @@ func start_stage(number: int) -> void:
     intro_left=0.0
     tempo = pace_bonus(number)
     rank_counts.fill(0)
-    ducking = false
-    pending_slot = -1
+    ducking=false
+    pending_slot=-1
     arena = stage%NAMES.size()
     trip.reset(self)
     bolts.clear()
@@ -228,7 +227,7 @@ func start_stage(number: int) -> void:
     x = 480.0
     height = 0.0
     vy = 0.0
-    facing = 1
+    facing=1
     stage_time = 0.0
     stage_kills = 0
     queue_index = 0
@@ -241,8 +240,8 @@ func start_stage(number: int) -> void:
     dash = 0.0
     dash_cd = 0.0
     walk_input = 0.0
-    combo = 0
-    combo_time = 0.0
+    combo=0
+    combo_time=0.0
     enemies.clear()
     shots.clear()
     hit_ids.clear()
@@ -263,6 +262,8 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
     if kind==3:
         toughness+=16+5*veteran+mini(65,stage*2)
         if profile==Endless.VESPER: toughness+=64
+        if profile>=Endless.CHIEFS: toughness+=45+12*(profile-Endless.CHIEFS)
+        elif profile>=Endless.MASTERS: toughness+=32+12*(profile-Endless.MASTERS)
     elif kind==1: toughness+=veteran/4
     if profile>=Endless.FIRST_OFFICER and kind!=3: toughness+=2+veteran/6
     var foe = {"id":next_id, "beat":0, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
@@ -289,6 +290,9 @@ func clear_exchange() -> void:
     shots.clear()
     bolts.clear()
     trip.zones.clear()
+    trip.dark=0
+    trip.slow=0
+    trip.atlas_keys=0
     motor=0
     footing=0
     eggs.clear()
@@ -316,6 +320,9 @@ const COURTS={17:19,8:34,20:24,18:29,9:39,21:34,19:24,22:19,23:39,24:44,Endless.
 var in_court:=false
 
 static func court_for(id:int) -> int:
+    if id>=Endless.CHIEFS: return Endless.RELAY+id-Endless.CHIEFS
+    if id>=Endless.MASTERS: return Endless.RIVER+id-Endless.MASTERS
+    if id==52: return 5
     if COURTS.has(id): return COURTS[id]
     if id<Trip.KEEP: return [19,24,34,39,44,29][(id-Trip.FIRST)%6]
     return 19+5*(id-Endless.FIRST_WING_BOSS)
@@ -424,11 +431,11 @@ func strike() -> void:
     var rear:float=reach if gear.key in ["scythe","sun"] or (gear.key=="hammer" and finish) else 17.0
     if gear.key=="storm" and finish: reach=265.0
     var slot:int=bag.equipped
-    if slot in [24,26,30,31]: rear=reach
-    if slot in [25,27,29,32]:
+    if slot in[24,26,30,31,33]: rear=reach
+    if slot in[25,27,29,32,35]:
         if not egg_launched:
             egg_launched=true
-            var paths:Array={25:[-80,0,80],27:[0],29:[-24,24],32:[0]}[slot]
+            var paths: Array={25: [-80,0,80],27: [0],29: [-24,24],32: [0],35: ([-62,0,62] if finish else[0])}[slot]
             for offset in paths:
                 bolts.append({"x":x,"h":height+(13 if slot==32 and combo_step==2 else 44),
                     "v":facing*(360 if slot==27 else 458),"vy":offset,"age":0.0,"slot":slot,
@@ -440,7 +447,7 @@ func strike() -> void:
             egg_launched=true
             eggs.append({"x":clampf(x+facing*reach,18,942),"h":height+52.0,
                 "vy":120.0,"v":facing*88.0,"wide":gear.key=="comet"})
-    if gear.key in ["saber","parasol","castle_weapon_03"]:
+    if gear.key in["saber","parasol","castle_weapon_03","grapnel"]:
         for shot in shots:
             if shot.delay>0: continue
             var distance:float=(shot.x-x)*facing
@@ -456,7 +463,8 @@ func strike() -> void:
         hit_ids[foe.id]=true
         var amount:int=power+gear.bonus+(finisher_bonus if finish else 0)
         if gear.key=="star" and finish: amount*=2
-        if gear.key=="frost" or (icy and finish): foe.chill=2.0
+        if gear.key=="weir_key" and finish: foe.ward=0
+        if gear.key=="frost" or ((icy or gear.key=="oar") and finish): foe.chill=2.0
         if foe.kind!=3:
             var shove:=30.0 if finish else 15.0
             match gear.key:
@@ -466,7 +474,9 @@ func strike() -> void:
                 "claw": shove=-minf(47.0,maxf(0,absf(along)-35.0))
                 "spring":
                     if finish: shove+=69.0
-                "hook": shove=-minf(65.0,maxf(0,absf(along)-32.0))
+                "weir_key":
+                    if finish: shove+=76.0
+                "hook","grapnel": shove=-minf(65.0,maxf(0,absf(along)-32.0))
             # Veterans recover their footing between interrupts. Repeated
             # rapid hits still deal damage but cannot reset every attack tell.
             if foe.poise<=0:
@@ -564,6 +574,7 @@ func launch(px:float, h:float, speed:float, kind:int, delay:float=0.0) -> void:
     shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0,"delay":delay})
 
 func release_attack(e:Dictionary) -> void:
+    e.h=0.0
     if e.kind==3: e.art_in=maxi(0,e.art_in-1)
     if e.gear_turn:
         Gear.release(self,e)
@@ -602,7 +613,7 @@ func advance_foe(e:Dictionary, dt:float) -> void:
         dt*=.82 if e.kind==3 else .48
     e.phase+=dt*(6.9 if e.kind==1 else 4.8)
     if e.stun>0:
-        e.h=move_toward(e.h,0,dt*160.0)
+        e.h=move_toward(e.h,0,dt*maxf(160.0,e.h/e.stun))
         e.stun-=dt
         return
     if e.kind==3 and e.state=="special":
@@ -678,7 +689,7 @@ func step(dt:float, move:float) -> void:
         finish_delay-=dt
         trip.departure=maxf(0,trip.departure-dt)
         if finish_delay<=0:
-            bag.complete(trip.route,stage+1)
+            bag.clear_stage(trip.route,stage+1)
             mode=Mode.SUPPLY
             shop()
             emit_cue("chime",x)

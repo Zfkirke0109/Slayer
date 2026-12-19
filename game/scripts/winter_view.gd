@@ -1,6 +1,7 @@
 extends RefCounted
 const T=preload("res://scripts/expedition.gd")
 const Endless=T.Endless
+const Entrances=preload("res://scripts/entrances.gd")
 const StoryView=preload("res://scripts/story_view.gd")
 const RAIL=[7,0,1,2,3,4,5,6]
 var from_camp:=false
@@ -24,6 +25,7 @@ const START=Rect2(613,446,301,63)
 const PREV=Rect2(354,446,63,63)
 const NEXT=Rect2(525,446,63,63)
 var sheets:Dictionary={}
+var last_drawn: Dictionary={}
 var terrain:Texture2D
 var terrain_idx:=-1
 var route:=1
@@ -36,6 +38,7 @@ var biome:=-1
 
 func clear() -> void:
     sheets.clear()
+    last_drawn.clear()
     reactions.clear()
     terrain=null
     terrain_idx=-1
@@ -52,20 +55,35 @@ func tick(h,dt:float) -> void:
         beat=pulse
         biome=area
         var scale=[0,7,12,7,3,10,7,5,0,12,10,7,3,5,7,12]
-        var base:int=[0,3,5,-2,-4,-5,-7,2,-3][area/5]
+        var base: int=[0,3,5,-2,-4,-5,-7,2,-3,4,7][area/5]
         h.bells.pitch_scale=pow(2.0,(base+scale[(pulse+area)%16])/12.0)
         h.bells.play()
 
 func sheet(index:int) -> Texture2D:
-    if not sheets.has(index):
-        if sheets.size()>=6: sheets.erase(sheets.keys()[0])
-        sheets[index]=load("res://art/havoc/cast%d.png"%index)
+
+
+    var frame:=Engine.get_process_frames()
+    last_drawn[index]=frame
+    if not sheets.has(index) or sheets.size()>6:
+        var limit:=6 if sheets.has(index) else 5
+        while sheets.size()>limit:
+            var oldest:=frame
+            var victim:=-1
+            for key in sheets:
+                if last_drawn[key]<oldest:
+                    oldest=last_drawn[key]
+                    victim=key
+            if victim<0: break
+            sheets.erase(victim)
+            last_drawn.erase(victim)
+        if not sheets.has(index):
+            sheets[index]=load("res://art/havoc/cast%d.png"%index)
     return sheets[index]
 
 func actor(h,id:int,frame:int,base:Vector2,face:int,sz:float,tint:=Color.WHITE,angle:=0.0) -> void:
     var i:=id-25
     h.draw_set_transform(base,angle,Vector2(face,1)*sz)
-    h.draw_texture_rect_region(sheet(i/14),Rect2(-53,-99,106,106),Rect2(64*(frame%20),64*(i%14),64,64),tint)
+    h.draw_texture_rect_region(sheet(i/14),Rect2(-53,-99,106,106),Rect2(128*(frame%20),128*(i%14),128,128),tint)
     h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func landscape(h,index:int,r:Rect2) -> void:
@@ -73,6 +91,39 @@ func landscape(h,index:int,r:Rect2) -> void:
         terrain_idx=index/5
         terrain=load("res://art/havoc/land%d.png"%terrain_idx)
     h.draw_texture_rect_region(terrain,r,Rect2(0,270*(index%5),480,270))
+
+func relay_lights(h,area: int,t: float) -> void:
+    match area:
+        50:
+            for i in 22:
+                var light:=Vector2(47+i*41+sin(t+i)*24,209+57*cos(i*1.4+t*0.79))
+                var glow:=0.56+0.38*sin(2.2*i+t*2)
+                h.draw_circle(light,6,Color(GOLD,0.27*glow))
+                h.draw_circle(light,2,Color(W,glow))
+            for i in 8:
+                var rise:=fposmod(t*0.51+0.173*i,1.0)
+                var spark:=Vector2(480+sin(6*rise+i)*17,335-rise*75)
+                h.draw_rect(Rect2(spark,Vector2(3,5)),Color(GOLD,1-rise))
+        51:
+            for i in 14:
+                var p:=Vector2(148+i*51+cos(t+i)*14,266+(i*17)%43)
+                h.draw_line(p,p+Vector2(16+sin(2*t+i)*10,0),Color(W,0.46),2)
+        52:
+            for i in 7:
+                var p:=Vector2(124+110*i+sin(t+i)*39,205+cos(t*1.4+i)*38)
+                var wing:=absf(sin(t*6+i))*4+1
+                h.draw_circle(p-Vector2(wing,0),3,Color(W,0.84))
+                h.draw_circle(p+Vector2(wing,0),3,Color(GOLD,0.84))
+        53:
+            var u:=fposmod(t,6.0)
+            if u<1.4:
+                var star:=Vector2(585-260*u,89+62*u)
+                h.draw_line(star,star+Vector2(48,-11),Color(W,0.58*sin(PI*u/1.4)),2)
+                h.draw_circle(star,3,Color(W,sin(PI*u/1.4)))
+        54:
+            for i in range(-2,3):
+                var pos:=Vector2(480+i*32,162+absi(i)*8)
+                h.draw_circle(pos,22+sin(t*2-i)*5,Color(GOLD,0.15+0.06*sin(t*3-i)))
 
 func world(h) -> void:
     var m=h.m
@@ -111,10 +162,17 @@ func world(h) -> void:
             var shift:=sin(t*1.6+j)*9
             h.draw_colored_polygon(PackedVector2Array([Vector2(x-20,86),Vector2(x+20,86),Vector2(x+20+shift,172),Vector2(x+shift,154),Vector2(x-20+shift,172)]),Color("#852f48"))
             h.draw_arc(Vector2(x,120),9,0,TAU,6,GOLD,2)
-    for j in 18*h.effects:
+    if id==49 and h.effects>0:
+        for j in 24:
+            var px: float=[216,354,482,610,748][j%5]+sin(j*4)*35
+            var py:=362-fposmod(t*83+j*41,222-absf(482-px)*0.33)
+            h.draw_rect(Rect2(px,py,3,12),Color(TEAL,0.59))
+    if id>=Endless.RELAY and h.effects>0 and not h.reduced:
+        relay_lights(h,id,t)
+    for j in (18*h.effects if id<Endless.RELAY else 0):
         var x:=fposmod(j*119+t*16,960)
         var y:=fposmod(j*87+t*34,395)
-        h.draw_rect(Rect2(x,395-y if id in [23,30,31,32,33,34] else y,4,3),Color(hue,.65))
+        h.draw_rect(Rect2(x,395-y if id in[23,30,31,32,33,34,45,49] else y,4,3),Color(hue,0.65))
     h.draw_rect(Rect2(0,222,960,180),Color(BG,.29))
 func encounter_overlays(h) -> void:
     var m=h.m
@@ -135,6 +193,19 @@ func encounter_overlays(h) -> void:
         h.draw_line(p-Vector2(z.radius,0),p+Vector2(z.radius,0),c,4)
         h.draw_line(p-Vector2(z.radius*f,7),p+Vector2(z.radius*f,-7),W,3)
         F.center(h,p.x,341,120,{"gift":"GIFT","star":"STAR +","flight":"FLIGHT","ice":"ICE","foam":"FOAM"}.get(z.style,"!"),15,c)
+        if m.in_court and m.boss_profile>=Endless.CHIEFS and z.style in["lamp","sky","bloom","foam"]:
+            var point:=Vector2(p.x,370)
+            var mark_tone:=Color(m.Arts.ARTS[m.boss_profile][m.Arts.TONE])
+            h.draw_circle(point,16,Color(BG,0.86))
+            Entrances.Crest.stamp(h,m.boss_profile,point,13,mark_tone)
+            h.draw_arc(point,17,-PI*0.5,TAU*maxf(0.02,1-f)-PI*0.5,32,mark_tone,2)
+        if z.style=="roots":
+            for side in [-1,1]:
+                var root:=Vector2(z.x+side*24,396)
+                var tip:=root+Vector2(side*11,-14-37*(1-f))
+                h.draw_line(root,tip,Color("#92d182"),4)
+                h.draw_line(tip,tip+Vector2(-side*14,-10),Color("#cbe79b"),3)
+                h.draw_line(tip+Vector2(0,9),tip+Vector2(side*12,-3),Color("#92d182"),3)
         if z.style=="halo":
             h.draw_arc(Vector2(z.x,364-142*f),24,0,TAU,22,GOLD,4)
         if z.style=="gift":
@@ -168,8 +239,11 @@ func intro(h) -> void:
     var id:int=m.boss_profile
     var keep:bool=m.trip.arrival>0
     var time:float=3.2-m.trip.arrival if keep else 3.9-m.intro_left
+    if not keep and Entrances.LINES.has(id):
+        Entrances.draw(h,self,id,time)
+        return
     var u:=1.0 if h.reduced else smoothstep(0,1.65,time)
-    landscape(h,15 if keep else m.trip.map_index,Rect2(-50+50*u,0,1010,540))
+    landscape(h,m.trip.map_index,Rect2(-50+50*u,0,1010,540))
     h.draw_rect(Rect2(0,0,960,540),Color(BG,.42))
     h.draw_rect(Rect2(0,0,960,88),BG)
     h.draw_rect(Rect2(0,409,960,131),BG)
@@ -177,7 +251,7 @@ func intro(h) -> void:
     h.paint_gear(0,Vector2(122+140*u,309),-.62,1.6)
     if keep:
         F.center(h,480,57,860,"THE SLAYER’S KEEP     /     "+D.LEVELS[m.trip.map_index].wing.to_upper(),27,GOLD)
-        F.center(h,480,453,900,"I left this place empty. Who rang the bell?",26,W)
+        F.center(h,480,453,900,"I left this place empty. Who opened the gates?",26,W)
     else:
         var a:=T.entry(id)
         var px:=980-332*u
@@ -191,7 +265,6 @@ func intro(h) -> void:
             h.draw_line(Vector2(sled-120,382),Vector2(sled+108,382),GOLD,6)
             py-=51*(1-smoothstep(1.08,1.75,time))
         var frame:=int(time*9)%8 if time<1.5 else 8+mini(7,int((time-1.5)*7))
-        if a.move=="turn": frame=int(2*time+time*time*2)%16
         actor(h,id,frame,Vector2(px,py),-1,2.44)
         F.center(h,480,56,925,("SCRIBE   /   " if id==Endless.SCRIBE else "")+a.name.to_upper(),29,GOLD)
         if m.in_court: h.words(25,520,m.location_name().to_upper(),16,GOLD,true)
@@ -228,14 +301,14 @@ func special(h,slot:int,hand:Vector2,face:int,zoom:float,t:float,active:bool,pre
                 h.draw_line(start,start+Vector2(9*face,-4),GOLD,2)
     else:
         var style:int=slot-21
-        var ready:float=[-.78,-.56,-.19,-.49,-.89,-.31,0,-.12,-.46,-.31,-.84,-.61][style]
-        var sweep:float=[1.38,1.62,-.46,.68,.81,.56,2.1,.27,.67,1.11,1.35,.96][style]
+        var ready: float=[-.78,-.56,-.19,-.49,-.89,-.31,0,-.12,-.46,-.31,-.84,-.61,-.86,-.49,-.12,-1.24][style]
+        var sweep: float=[1.38,1.62,-.46,0.68,0.81,0.56,2.1,0.27,0.67,1.11,1.35,0.96,1.52,0.57,0.21,1.74][style]
         angle=ready+arc*sweep-1.1*lift
         hand.x+=face*arc*(6+style%4*5)*zoom
         if active:
             frame=int(t*6)%6
             var c:Color=palette[style%6]
-            if slot in [24,26,30,31]:
+            if slot in[24,26,30,31,33]:
                 for j in range(1,4):
                     var v:=Vector2(cos(t*TAU+j*2.1),sin(t*TAU+j*2.1))
                     h.draw_circle(hand+v*arc*77*zoom,5,c)
@@ -280,6 +353,10 @@ func react(h,e:Array,variant:int,audible:=true) -> void:
     var id:int=e[4]
     if h.effects==0 or not T.valid(id): return
     var px:float=e[1]
+    if T.intact(id):
+        reactions.append({"id": id,"x": px,"face": e[5],"dir": e[6],"age": 0.0,"life": 1.16,"style": 0})
+        if audible: h.cue("chime" if id==52 else "dash")
+        return
     if h.effects==1:
         reactions.append({"id":id,"x":px,"face":e[5],"dir":e[6],"age":0.0,"life":1.26,"style":variant%3})
     var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
@@ -294,6 +371,12 @@ func paint_reactions(h) -> void:
         var p:=Vector2(r.x,402)
         var frame:=int(r.age*10)%8
         var angle:=0.0
+        if id==52:
+
+            if not h.reduced: p.y-=135*u
+            h.draw_arc(p-Vector2(0,76),64+58*u,0,TAU,44,Color(GOLD,fade.a),4)
+            actor(h,id,0 if h.reduced else int(u*40),p,r.face,T.size(id)*(1-u*0.65),fade)
+            continue
         if not h.reduced:
             p.x+=r.dir*u*(115 if r.style==0 else 31)
             if r.style==1: angle=r.dir*u*1.45
@@ -313,7 +396,7 @@ func open(h,r:int=-1,standalone:=false,finished:=false) -> void:
 func choose(h,r:int) -> void:
     ending=false
     route=posmod(r,T.ROUTES.size())
-    pick=0
+    pick=h.m.trip.offset if route==0 and h.m.trip.route==0 and not from_camp else 0
     replay=0
     var options:=T.maps(route)
     var saved:String=h.inventory.last_maps.get(str(route),"")
@@ -330,19 +413,12 @@ func change(h,dir:int) -> void:
         ending=false
     elif route==0:
         pick=posmod(pick+dir,Endless.ORDER.size())
-    elif route==5:
-        replay=posmod(replay+dir,mini(30,int(h.inventory.records.get("5",0))+1))
-    elif route==6: replay=posmod(replay+dir,mini(30,int(h.inventory.records.get("6",0))+1))
+    elif route in[5,6]:
+        replay=posmod(replay+dir,T.length(route))
     elif route>0: pick=posmod(pick+dir,T.maps(route).size())
     h.cue("dash")
 
 func start(h) -> void:
-    if route==T.Story.ROUTE and replay>int(h.inventory.records.get(str(route),0)):
-        h.cue("warning")
-        return
-    if route==5 and h.inventory.endless_record<T.KEEP_AT:
-        h.cue("warning")
-        return
     if route in [1,2,3,4]:
         h.inventory.last_maps[str(route)]=D.LEVELS[T.maps(route)[pick]].id
     h.reset_watch(route,replay,pick)
@@ -362,7 +438,7 @@ func tap(h,p:Vector2) -> void:
     elif route==0 and Rect2(345,97,570,235).has_point(p):
         change(h,1)
     elif route in [1,2,3,4] and Rect2(347,357,570,69).has_point(p):
-        replay=posmod(replay+1,mini(30,int(h.inventory.records.get(str(route),0))+1))
+        replay=posmod(replay+1,T.length(route))
     else:
         for i in RAIL:
             if row(i).has_point(p):
@@ -382,7 +458,10 @@ func key(h,k:int) -> void:
 
 func menu(h) -> void:
     h.draw_rect(Rect2(0,0,960,540),BG)
-    h.words(29,56,"The Stolen Bell" if route==T.Story.ROUTE else "Choose a campaign",32,W,true)
+    if route==T.Story.ROUTE:
+        StoryView.chip(h,Vector2(62,49),0.98,-.08)
+        h.words(111,59,T.Story.TITLE,32,W,true)
+    else: h.words(29,56,"Choose a campaign",32,W,true)
     h.button(ARCHIVE,"Field guide")
     h.button(CLOSE,"‹   Camp" if from_camp else "‹   Back")
     for i in RAIL: h.button(row(i),T.ROUTES[i],i==route)
@@ -391,26 +470,26 @@ func menu(h) -> void:
         return
     var options:=T.maps(route)
     var idx:=T.location(route,replay,pick)
+    var ground:int=Endless.arena(pick) if route==0 else replay%9
     var clip:=Rect2(345,97,570,235)
     if idx>=0: landscape(h,idx,clip)
     else:
-        var ground:int=Endless.arena(pick) if route==0 else replay%9
         h.draw_texture_rect(h.GROUNDS[ground],clip,false)
     h.draw_rect(Rect2(345,258,570,74),Color("#0c2028ed"))
-    var title:String=D.LEVELS[idx].name if idx>=0 else ("Blackthorn patrol" if route==6 else "The Hollow Bell")
+    var title: String=D.LEVELS[idx].name if idx>=0 else h.Model.NAMES[ground]
     if route==0: title=Endless.title(pick,h.Model.NAMES)
-    if route==6: title=h.Model.NAMES[replay%9]
     h.words(362,287,title,22,W,true)
     h.words(362,315,T.ROUTES[route].to_upper()+"    /    "+("ALL MAPS    /    UNLIMITED ROUNDS" if route==0 else "ROUND %02d OF 30"%(replay+1)),15,TEAL,true)
-    var locked:bool=route==5 and h.inventory.endless_record<T.KEEP_AT
     var note:="New run   ·   Keeps your coins and equipment"
     if route==0:
         var opponent:=Endless.boss(pick)
-        note="Choose any starting map   ·   54 maps in rotation"
+        note="Choose any starting map   ·   %d maps in rotation"%Endless.ORDER.size()
         if opponent>=0: note="First encounter   ·   "+Endless.boss_name(opponent)
-    elif locked: note="Clear 35 endless rounds   ·   Best %d / 35"%h.inventory.endless_record
     elif route==5: note=D.LEVELS[idx].wing+"   /   Cleared %d of 30"%int(h.inventory.records.get("5",0))
-    elif route==6: note="Patrol officers   /   Bosses 10, 20, 30"
+    elif route==6:
+        note="River patrols   ·   Mic-o-ayye relay   ·   Blackthorn officers"
+        if replay in T.RELAY_ROUNDS: note="Mic-o-ayye   /   "+Endless.boss_name(Endless.CHIEFS+T.RELAY_ROUNDS.find(replay))
+        if replay in T.RIVER_ROUNDS: note="River patrol   /   "+Endless.boss_name(Endless.MASTERS+T.RIVER_ROUNDS.find(replay))
     elif route>0: note="Tap to change round   ·   %02d    /    Bosses 6, 12, 21, 30"%(replay+1)
     h.box(Rect2(345,350,570,64),CARD,EDGE)
     F.center(h,630,389,557,note,18,TEAL)
@@ -420,4 +499,4 @@ func menu(h) -> void:
     F.center(h,471,484,101,("%02d / %02d"%[pick+1,count] if route<=4 else "R %02d"%(replay+1)),17,W)
     var action:="Start new run" if replay==0 else "Start round %d"%(replay+1)
     if route==0: action="Begin watch"
-    h.button(START,"Keep locked" if locked else action,not locked)
+    h.button(START,action)

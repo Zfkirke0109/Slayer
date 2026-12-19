@@ -29,7 +29,8 @@ func run() -> void:
     await snap("campaigns")
     g.winter.choose(g,5)
     g.winter.start(g)
-    ok(g.m.mode==M.Mode.ROUTES,"locked")
+    ok(g.m.mode==M.Mode.PLAY and g.m.trip.route==5,"open Keep")
+    g.winter.open(g,5)
     g.winter.choose(g,1)
     g.overlay_tap(g.Winter.ARCHIVE.get_center())
     ok(g.m.mode==M.Mode.GUIDE,"shared field guide")
@@ -41,7 +42,7 @@ func run() -> void:
             await snap("guide%d-%d"%[section,page])
             g.overlay_tap(g.guide.NEXT.get_center())
     g.overlay_tap(g.guide.PREV.get_center())
-    ok(g.guide.section==7,"reverse wrap")
+    ok(g.guide.section==9,"reverse wrap")
     g.overlay_tap(g.BACK.get_center())
     ok(g.m.mode==M.Mode.ROUTES,"back to campaigns")
     g.overlay_tap(g.Winter.NEXT.get_center())
@@ -53,8 +54,9 @@ func run() -> void:
     g.inventory.purchase(20)
     for route in range(1,7): g.inventory.complete(route,30)
     g.save_settings()
-    for i in 45:
-        g.reset_watch(4 if i<15 else 5,0 if i<15 else i-15,i if i<15 else 0)
+    for i in 55:
+        if i>=45: g.reset_watch(7,54+i-45)
+        else: g.reset_watch(4 if i<15 else 5,0 if i<15 else i-15,i if i<15 else 0)
         var m=g.m
         m.trip.arrival=0
         m.stage_time=5.25
@@ -66,7 +68,7 @@ func run() -> void:
             e.x=[95,272,592,828][j]
             e.phase=j
             if j==3:
-                e.gear=33+i%6
+                e.gear=37+i%11
                 e.gear_turn=true
                 e.state="tell"
                 e.timer=.42
@@ -107,7 +109,7 @@ func run() -> void:
     await snap("blackthorn")
     for direction in [-1,1]:
         g.m.facing=direction
-        for slot in [6]+range(20,33):
+        for slot in [6]+range(20,37):
             g.inventory.equipped=slot
             g.m.slash_cd=0
             g.m.attack()

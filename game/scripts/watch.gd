@@ -96,6 +96,16 @@ var headline:Font
 var settings:=ConfigFile.new()
 var rng:=RandomNumberGenerator.new()
 
+func saved_flag(key: String,fallback:=false) -> bool:
+    var value: Variant=settings.get_value("watch",key,fallback)
+    if value is bool: return value
+    if value is int and value in[0,1]: return value==1
+    if value is String:
+        match value.strip_edges().to_lower():
+            "true","1": return true
+            "false","0": return false
+    return fallback
+
 func _ready() -> void:
     font=ThemeDB.fallback_font
     var bold=FontVariation.new()
@@ -103,14 +113,21 @@ func _ready() -> void:
     bold.variation_embolden=0.55
     headline=bold
     rng.seed=1093
-    if settings.load(save_path)==OK:
+    var loaded:=settings.load(save_path)==OK
+    if not loaded:
+
+        settings=ConfigFile.new()
+        if FileAccess.file_exists(save_path+".tmp") and settings.load(save_path+".tmp")==OK:
+            loaded=true
+            save_error=DirAccess.rename_absolute(save_path+".tmp",save_path)!=OK
+    if loaded:
         inventory.restore(settings)
-        best=int(settings.get_value("watch","best",0))
-        muted=bool(settings.get_value("watch","muted",false))
+        best=Armory.natural(settings.get_value("watch","best",0))
+        muted=saved_flag("muted")
         # Respect the old single mute switch until a separate choice is saved.
-        music_muted=bool(settings.get_value("watch","music_muted",muted))
-        effects=clampi(int(settings.get_value("watch","effects",2)),0,2)
-        reduced=bool(settings.get_value("watch","reduced",false))
+        music_muted=saved_flag("music_muted",muted)
+        effects=clampi(Armory.natural(settings.get_value("watch","effects",2),2),0,2)
+        reduced=saved_flag("reduced")
     bells.stream=SOUNDS.ring
     bells.volume_db=-23
     add_child(bells)
@@ -165,7 +182,6 @@ var flush_in:=0.0
 var freeze_cooldown:=0.0
 
 func save_settings() -> void:
-    pending_wallet=false
     settings.set_value("watch","best",best)
     settings.set_value("watch","muted",muted)
     settings.set_value("watch","music_muted",music_muted)
@@ -176,6 +192,8 @@ func save_settings() -> void:
     if status==OK:
         status=DirAccess.rename_absolute(save_path+".tmp",save_path)
     save_error=status!=OK
+    pending_wallet=save_error
+    if save_error: flush_in=2.0
 
 func commit_best() -> void:
     if m.score>best or pending_wallet:
@@ -328,7 +346,7 @@ func consume_events() -> void:
 func _physics_process(dt:float) -> void:
     if pending_wallet:
         flush_in-=dt
-        if flush_in<=0 or m.mode!=Model.Mode.PLAY: save_settings()
+        if flush_in<=0 or ( not save_error and m.mode!=Model.Mode.PLAY): save_settings()
     freeze_cooldown=maxf(0,freeze_cooldown-dt)
     if m.mode!=Model.Mode.PAUSE: local_time+=dt
     fps_time+=dt
@@ -386,7 +404,7 @@ func release_inputs() -> void:
     mouse_action=""
 
 func held(action:String) -> bool:
-    return mouse_action==action or action in fingers.values()
+    return mouse_action==action or fingers.find_key(action)!=null
 
 func toggle_pause() -> void:
     if m.mode==Model.Mode.PLAY:
@@ -406,7 +424,7 @@ func _notification(what:int) -> void:
     elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
         if m.mode==Model.Mode.PLAY or m.mode==Model.Mode.PAUSE: toggle_pause()
         elif m.mode==Model.Mode.ROUTES: winter.key(self,KEY_ESCAPE)
-        elif m.mode==Model.Mode.GUIDE: overlay_action(0)
+        elif m.mode==Model.Mode.GUIDE: guide.back(self)
         elif m.mode==Model.Mode.SHOP: overlay_action(CONTINUE_ACTION)
         else: return_to_camp()
 
@@ -524,6 +542,7 @@ func overlay_tap(p:Vector2) -> void:
         Model.Mode.LOST: choices=[RETURN,AGAIN,OPEN_SHOP]
     for i in choices.size():
         if choices[i].has_point(p):
+            if m.mode==Model.Mode.SHOP and i<PAGE_SIZE and i>=Armory.PAGES[page].size(): return
             overlay_choice=i
             overlay_action(i)
             return
@@ -579,8 +598,9 @@ func _input(e:InputEvent) -> void:
     if e is InputEventScreenTouch:
         pointer(e.index,e.position,e.pressed)
     elif e is InputEventScreenDrag and fingers.has(e.index):
-        if fingers[e.index] in ["left","right","duck",""] and e.position.x<300:
-            fingers[e.index]=action_at(e.position)
+        if fingers[e.index] in["left","right","duck",""]:
+            var target:=action_at(e.position)
+            fingers[e.index]=target if target in["left","right","duck"] else ""
     elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
         pointer(-1,e.position,e.pressed)
     elif e is InputEventKey and e.pressed and not e.echo:
@@ -625,7 +645,7 @@ func _input(e:InputEvent) -> void:
         elif m.mode==Model.Mode.GUIDE:
             guide.key(self,{JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
                 JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
-                JOY_BUTTON_RIGHT_SHOULDER:KEY_E,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,
+                JOY_BUTTON_RIGHT_SHOULDER: KEY_E,JOY_BUTTON_A: KEY_ENTER,JOY_BUTTON_X: KEY_T,JOY_BUTTON_B: KEY_ESCAPE,
                 JOY_BUTTON_START:KEY_ESCAPE}.get(e.button_index,0))
         elif m.mode==Model.Mode.PLAY and m.intro_left>0 and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_X]:
             m.end_intro()
@@ -665,14 +685,14 @@ func patrol_actor(profile:int,frame:int,base:Vector2,face:int,scale_factor:float
         return
     draw_set_transform(base,angle,Vector2(face,1)*scale_factor)
     var tint=Color(1.65,1.55,1.25) if flash>0 and not reduced else Color.WHITE
-    var split:=floori(PATROL.get_height()/192.0)
+    var split:=floori(PATROL.get_height()/256.0)
     var sheet:=COMMAND if profile>=split else PATROL
     var row:=profile-split if profile>=split else profile
-    draw_texture_rect_region(sheet,Rect2(-64,-122,128,128),Rect2(192*frame,192*row,192,192),tint*fade)
+    draw_texture_rect_region(sheet,Rect2(-64,-122,128,128),Rect2(256*frame,256*row,256,256),tint*fade)
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
-func shadow_at(px:float,rad:float) -> void:
-    draw_set_transform(Vector2(px,Model.GROUND+2),0,Vector2(1,.14))
+func shadow_at(px: float,rad: float,footing:=0.0) -> void:
+    draw_set_transform(Vector2(px,Model.GROUND+2-footing),0,Vector2(1,0.14))
     draw_circle(Vector2.ZERO,rad,Color(0.03,.07,.08,.50))
     draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
@@ -701,7 +721,7 @@ func game_world() -> void:
             draw_line(Vector2(px,121),Vector2(px,157),hue,4)
     knockout.paint(self,m.arena)
     winter.paint_reactions(self)
-    shadow_at(m.x,26)
+    shadow_at(m.x,26,m.footing)
     for e in m.enemies:
         shadow_at(e.x,40 if e.kind==3 else 20)
         var sz:float=Model.SCALE[e.profile] if e.profile<25 else Trip.size(e.profile)
@@ -721,6 +741,7 @@ func game_world() -> void:
         elif e.state=="recover":
             frame=14 if e.timer>.28 else 15
         var p:=Vector2(e.x,Model.GROUND-e.h)
+        if e.profile==52: frame=0 if reduced else int(local_time*12)%20
         if e.decoy>0: patrol_actor(e.profile,frame,Vector2(960-p.x,p.y),-e.face,sz,0,Color(1,1,1,.48))
         if e.ward: draw_arc(p-Vector2(0,42),51,0,TAU,18,TEAL,3)
         var tilt:float=-e.face*e.flash*1.4 if not reduced else 0
@@ -729,17 +750,19 @@ func game_world() -> void:
         if e.chill>0:
             draw_arc(Vector2(e.x,Model.GROUND-46),34,-2.8,1.2,17,Color("#8af3ff"),2,true)
     var hero_frame=int(m.walk_phase) if absf(m.walk_input)>.05 else 0
-    if m.height>1: hero_frame=1 if m.vy>0 else 5
-    if m.invuln<.28 or int(m.invuln*12)%2==0:
-        actor(2 if m.ducking else int(m.dash>0),hero_frame,m.x,m.height,m.facing,1)
-        held_gear()
-        if m.shield>0:
-            draw_arc(Vector2(m.x,Model.GROUND-m.height-47),54,0,TAU,44,Color("#9cdbea99"),2,true)
+    if not m.grounded(): hero_frame=1 if m.vy>0 else 5
+    var blink:=1.0 if m.invuln>=0.28 and int(m.invuln*12)%2==1 else 0.0
+    actor(2 if m.ducking else int(m.dash>0),hero_frame,m.x,m.height,m.facing,1,blink)
+    held_gear()
+    if m.shield>0:
+        draw_arc(Vector2(m.x,Model.GROUND-m.height-47),54,0,TAU,44,Color("#9cdbea99"),2,true)
     for b in m.bolts:
         var p:=Vector2(b.x,402-b.h)
         var c:Color=winter.palette[b.slot%6] if b.slot!=32 else (AMBER if b.h>35 else Winter.VIOLET)
         draw_line(p,p-Vector2(signf(b.v)*35,0),c,6)
-        if b.slot==27: winter.gear(self,27,p-Vector2(32,0),0,.4,1,int(local_time*20))
+        if b.slot==35:
+            for side in[-1,1]: draw_line(p,p+Vector2(-13*signf(b.v),side*7),PAPER,3)
+        elif b.slot==27: winter.gear(self,27,p-Vector2(32,0),0,0.4,1,int(local_time*20))
         else: draw_circle(p,6,PAPER)
     for egg in m.eggs:
         var center=Vector2(egg.x,Model.GROUND-egg.h)
@@ -783,7 +806,7 @@ func cabinet_active() -> bool:
 
 func held_gear() -> void:
     var hand:=Vector2(m.x+m.facing*(37 if m.dash>0 else 27),Model.GROUND-m.height-(42 if m.dash>0 else 50))
-    if m.ducking: hand=Vector2(m.x+30*m.facing,Model.GROUND-11)
+    if m.ducking: hand=Vector2(m.x+30*m.facing,Model.GROUND-m.height-11)
     var key:String=inventory.item().key
     var active:bool=m.slash>0
     var progress:float=1-m.slash/m.swing_time
@@ -896,7 +919,7 @@ func hud() -> void:
         words(p.x+15,p.y+7,amount,size,AMBER if top_roll else PAPER,true)
     box(Rect2(518,15,144,73),Color("#13272bee"),Color("#526d69"))
     coin_mark(Vector2(541,37))
-    words(561,44,str(inventory.coins),20,AMBER,true)
+    guide.fit(self,561,44,str(inventory.coins),20,AMBER,true,93)
     var label:String=shop_view.title_for(inventory.equipped) if cabinet_active() else inventory.item().name
     guide.fit(self,527,72,label,15,PAPER,true,129)
     box(Rect2(20,15,277,73),Color("#13272bee"),Color("#526d69"))
@@ -910,11 +933,13 @@ func hud() -> void:
     if m.max_hp<=24:
         for i in range(1,m.max_hp):
             draw_rect(Rect2(327+i*161.0/m.max_hp,53,2,14),INK)
+    if m.trip.map_index>=Model.Endless.RIVER:
+        draw_rect(Rect2(20,95,184,53 if m.revives>0 or m.shield>0 else 28),Color("#13272bdf"))
     if m.revives>0 or m.shield>0:
         words(27,140,"Shield %d  ·  Revive %d"%[m.shield,m.revives],15,TEAL,true)
     box(Rect2(677,15,189,73),Color("#13272bee"),Color("#526d69"))
     words(690,39,"SCORE",15,TEAL,true)
-    words(690,69,"%06d"%m.score,23,PAPER,true)
+    guide.fit(self,690,69,"%06d"%m.score,23,PAPER,true,166)
     box(CONTROLS.pause,Color("#14292deb"),Color("#6b847a"))
     for xx in [899,910]:draw_rect(Rect2(xx,32,5,20),PAPER)
     if m.combo>=2:
@@ -953,7 +978,7 @@ func hud() -> void:
         elif m.arena==Model.Endless.FROSTFALL: instruction="Full patrol. Both leaders and all 15 scout uniforms."
         elif m.boss_profile==Trip.CHERUB: instruction="Clear the patrol, then race the clock for six seals."
         elif m.boss_profile>=0: instruction="Defeat the patrol to challenge %s."%Model.Endless.boss_name(m.boss_profile)
-        elif m.stage>=3 or m.trip.offset>0: instruction="Endless watch   ·   54 maps   ·   No round limit"
+        elif m.stage>=3 or m.trip.offset>0: instruction="Endless watch   ·   %d maps   ·   No round limit"%Model.Endless.ORDER.size()
         words(219,127,stage_label()+"%d   /   %s"%[m.stage+1,m.stage_title(m.stage).to_upper()],18,AMBER,true,522,HORIZONTAL_ALIGNMENT_CENTER)
         words(219,151,instruction,16,PAPER,false,522,HORIZONTAL_ALIGNMENT_CENTER)
     else:
@@ -1008,7 +1033,10 @@ func overlay() -> void:
             tag=stage_label()+"%d COMPLETE"%(m.stage+1);title="Open the supply chest"
             note="Recover two vitality and choose a buff for your run."
         Model.Mode.LOST:
-            tag=stage_label()+"%d   ·   RUN ENDED"%(m.stage+1);title="The bell still rings"
+            tag=stage_label()+"%d   ·   RUN ENDED"%(m.stage+1); title="The watch has fallen"
+            if m.trip.route==Trip.Story.ROUTE:
+                if m.stage>=Trip.Story.RELAY_START: title="The lantern went out"
+                else: title="The river still runs backwards" if m.stage>=Trip.Story.RIVER_START else "The forest is still missing"
             note="Your coins and unlocked gear carry over to the next run."
     words(50,87,tag,19,AMBER,true,860,HORIZONTAL_ALIGNMENT_CENTER)
     words(40,150,title,48,PAPER,true,880,HORIZONTAL_ALIGNMENT_CENTER)
@@ -1038,11 +1066,11 @@ func overlay() -> void:
         button(CAMP,"Return to camp",overlay_choice==2)
         button(GUIDE,"Patrol field guide",overlay_choice==3)
         button(MUSIC,"Music off" if music_muted else "Music on",overlay_choice==4)
-        var footer:String="Blackthorn March"
+        var footer: String=Trip.ROUTES[m.trip.route]+"   ·   Round %d of 30   ·   "%(m.stage+1)+m.location_name()
         if m.trip.route==0:
-            footer="Endless watch   ·   Map %d of %d   ·   Next up  %s"%[m.stage%Model.Endless.ORDER.size()+1,Model.Endless.ORDER.size(),m.stage_title(m.stage+1)]
+            footer="Endless watch   ·   Map %d of %d   ·   Next up  %s"%[Model.Endless.position(m.stage,m.trip.offset)+1,Model.Endless.ORDER.size(),m.stage_title(m.stage+1)]
         elif m.trip.route==Trip.Story.ROUTE:
-            footer="The Stolen Bell   ·   "+Trip.Story.CHAPTERS[Trip.Story.chapter(m.stage)]+"   ·   Stage %d of 54"%(m.stage+1)
+            footer=Trip.Story.TITLE+"   ·   "+Trip.Story.CHAPTERS[Trip.Story.chapter(m.stage)]+"   ·   Stage %d of %d"%[m.stage+1,Trip.Story.COUNT]
         words(100,517,footer,15,TEAL,false,760,HORIZONTAL_ALIGNMENT_CENTER)
     else:
         words(40,266,"%06d"%m.score,40,AMBER,true,880,HORIZONTAL_ALIGNMENT_CENTER)

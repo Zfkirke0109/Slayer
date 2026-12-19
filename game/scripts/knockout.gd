@@ -92,7 +92,7 @@ func clear() -> void:
 
 func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         elevation:float,rng:RandomNumberGenerator,variant:int=0) -> void:
-    if intensity==0 or not Trip.valid(profile): return
+    if intensity==0 or not Trip.valid(profile) or Trip.intact(profile): return
     palette=REDS
     x=clampf(x,22,938)
     var impulse:=Vector2(155,-180)
@@ -162,7 +162,7 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
     pool(x,GROUND+7,29*size,0,direction*22.0)
 
 func impact(pos:Vector2,profile:int,facing:int,variant:int,rng:RandomNumberGenerator) -> void:
-    if intensity<2 or not Trip.valid(profile): return
+    if intensity<2 or not Trip.valid(profile) or Trip.intact(profile): return
     palette=REDS
     if drops.size()>96: return
     for i in 6+3*variant:

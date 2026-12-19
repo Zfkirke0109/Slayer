@@ -10,7 +10,7 @@ const AMBER=Color("#ffb56b")
 const TEAL=Color("#a2c9bc")
 const INK=Color("#102328")
 const TRY_RECT=Rect2(610,181,308,111)
-const SPAN=[72,49,72,110,70,90,82,94,77,87,77,77,80,70,82,105,82,85,90,82,105,96,111,81,96,108,98,105,76,101,106,108,105]
+const SPAN=[72,49,72,110,70,90,82,94,77,87,77,77,80,70,82,105,82,85,90,82,105,96,111,81,96,108,98,105,76,101,106,108,105,109,102,110,95]
 var elapsed:=0.0
 var period:=.4
 var swinging:=false
@@ -123,7 +123,7 @@ func paint(host) -> void:
     host.button(host.NEXT_PAGE,"›")
     host.words(420,58,"%d / %d"%[page+1,Armory.PAGES.size()],20,PAPER,true,92,HORIZONTAL_ALIGNMENT_CENTER)
     host.coin_mark(Vector2(731,51))
-    host.words(751,59,"%d coins"%inventory.coins,23,AMBER,true)
+    host.guide.fit(host,751,59,"%d coins"%inventory.coins,23,AMBER,true,182)
     for slot in Armory.PAGES[page].size():
         var i:int=Armory.PAGES[page][slot]
         var item:Dictionary=Armory.ITEMS[i]

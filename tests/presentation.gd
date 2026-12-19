@@ -28,7 +28,7 @@ func run_checks() -> void:
     if game.m.mode==Model.Mode.PAUSE:game.toggle_pause()
     check(game.music.playing and game.music.stream.loop and not game.music_muted,"looping music in battle")
     check(absf(game.music.stream.get_length()-64)<.05,"32 bars at 120 bpm")
-    check(game.PATROL.get_height()+game.COMMAND.get_height()==192*Model.RANK_NAMES.size(),"all animated ranks")
+    check(game.PATROL.get_height()+game.COMMAND.get_height()==256*Model.RANK_NAMES.size(),"all animated ranks")
     check(game.Knockout.PARTS.get_height()==160*Model.RANK_NAMES.size(),"all breakaway ranks")
     game.music.seek(63.92)
     tap(1,Vector2(153,475),true)
@@ -194,7 +194,7 @@ func run_checks() -> void:
     await RenderingServer.frame_post_draw
     var original:Image=fx.floors[3].get_texture().get_image()
     check(original.get_used_rect().size.x>450,"persistent surface populated")
-    game.m.start_stage(Model.Endless.ORDER.find(3)+54)
+    game.m.start_stage(Model.Endless.ORDER.find(3)+64)
     game.m.stage_time=6
     game.m.invuln=0
     game.m.spawn_in=100
