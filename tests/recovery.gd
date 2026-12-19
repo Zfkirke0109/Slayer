@@ -57,6 +57,7 @@ func run() -> void:
     await process_frame
     DirAccess.remove_absolute(path)
     test_io()
+    test_legacy_pair()
     await test_pending()
     test_rewards()
     print("Save migration, interrupted writes, replay and rewards, ",checks," checks, ",failures," failures")
@@ -87,7 +88,7 @@ func fixture(value:int) -> ConfigFile:
     return cfg
 
 func remove_pair() -> void:
-    for suffix in ["",".tmp"]:
+    for suffix in ["",".tmp",".legacy"]:
         if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
 
 func test_io() -> void:
@@ -129,6 +130,34 @@ func test_io() -> void:
 
 func put_legacy_temp(value:int) -> void:
     check(fixture(value).save(path+".tmp")==OK,"write legacy fixture")
+
+func test_legacy_pair() -> void:
+    remove_pair()
+    check(fixture(41).save(path)==OK,"legacy primary")
+    put_legacy_temp(53)
+    var io:=FaultStore.new()
+    io.fault="short"
+    var newer:=FileAccess.get_file_as_bytes(path+".tmp")
+    check(io.recover(path).get_value("watch","best")==53,"newer legacy temp, even in the same second")
+    check(io.write(path,fixture(64))!=OK and Store.read(path).get_value("watch","best")==41,"failed backup leaves primary intact")
+    io.fault="rename"
+    check(io.write(path,fixture(64))!=OK and FileAccess.get_file_as_bytes(path+".tmp")==newer,"failed legacy promotion retains new data")
+    io.fault=""
+    check(io.write(path,fixture(64))==OK and Store.read(path).get_value("watch","best")==64,"retry after legacy promotion")
+    check(FileAccess.file_exists(path+".legacy") and Store.read(path+".legacy").get_value("watch","best")==41,"ambiguous legacy primary retained")
+    remove_pair()
+    check(fixture(71).save(path)==OK,"complete legacy primary")
+    var partial:=ConfigFile.new()
+    partial.set_value("watch","best",80)
+    check(partial.save(path+".tmp")==OK,"parseable partial legacy temp")
+    var prefix:=FileAccess.get_file_as_bytes(path+".tmp")
+    io=FaultStore.new()
+    io.fault="rename"
+    check(io.recover(path).get_value("watch","best")==71,"incomplete legacy temp cannot replace full save")
+    check(io.write(path,fixture(85))!=OK and io.attempts==0 and FileAccess.get_file_as_bytes(path+".tmp")==prefix,"block temporary reuse until archived")
+    io.fault=""
+    check(io.write(path,fixture(85))==OK and FileAccess.file_exists(path+".legacy") and FileAccess.get_file_as_bytes(path+".legacy")==prefix,"preserve differing temp before reuse")
+    remove_pair()
 
 func test_pending() -> void:
     put_legacy_temp(83)

@@ -26,6 +26,9 @@ const PREV=Rect2(354,446,63,63)
 const NEXT=Rect2(525,446,63,63)
 var sheets:Dictionary={}
 var last_drawn: Dictionary={}
+var last_combat_frame:=-1
+var previous_combat_frame:=-1
+var previews:Dictionary={}
 var terrain:Texture2D
 var terrain_idx:=-1
 var route:=1
@@ -41,6 +44,9 @@ var biome:=-1
 func clear() -> void:
     sheets.clear()
     last_drawn.clear()
+    last_combat_frame=-1
+    previous_combat_frame=-1
+    previews.clear()
     clear_reactions()
     terrain=null
     terrain_idx=-1
@@ -67,14 +73,17 @@ func tick(h,dt:float) -> void:
         h.bells.pitch_scale=pow(2.0,(base+scale[(pulse+area)%16])/12.0)
         h.bells.play()
 
-# Six is an idle target. Never evict an atlas still needed by a group
-# that was rendered on the preceding frame, including the exit animations.
+# Protect the last combat draw, even if menus or skipped frames intervened.
 func sheet(index:int,frame:int=Engine.get_process_frames()) -> Texture2D:
+    if frame!=last_combat_frame:
+        previous_combat_frame=last_combat_frame
+        last_combat_frame=frame
+        previews.clear()
     last_drawn[index]=frame
     if not sheets.has(index) or sheets.size()>6:
         var limit:=6 if sheets.has(index) else 5
         while sheets.size()>limit:
-            var oldest:=frame-1
+            var oldest:=previous_combat_frame
             var victim:=-1
             for key in sheets:
                 if last_drawn[key]<oldest:
@@ -87,10 +96,20 @@ func sheet(index:int,frame:int=Engine.get_process_frames()) -> Texture2D:
             sheets[index]=load("res://art/havoc/cast%d.png"%index)
     return sheets[index]
 
+# The guide can show six cards. Do not age the paused encounter while browsing.
+func preview_sheet(index:int) -> Texture2D:
+    if sheets.has(index): return sheets[index]
+    if not previews.has(index):
+        if previews.size()>=6: previews.erase(previews.keys()[0])
+        previews[index]=load("res://art/havoc/cast%d.png"%index)
+    return previews[index]
+
 func actor(h,id:int,frame:int,base:Vector2,face:int,sz:float,tint:=Color.WHITE,angle:=0.0) -> void:
     var i:=id-25
+    var menu:bool=h.m.mode in [h.Model.Mode.GUIDE,h.Model.Mode.ROUTES]
+    var atlas:=preview_sheet(i/14) if menu else sheet(i/14)
     h.draw_set_transform(base,angle,Vector2(face,1)*sz)
-    h.draw_texture_rect_region(sheet(i/14),Rect2(-53,-99,106,106),Rect2(128*(frame%20),128*(i%14),128,128),tint)
+    h.draw_texture_rect_region(atlas,Rect2(-53,-99,106,106),Rect2(128*(frame%20),128*(i%14),128,128),tint)
     h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func landscape(h,index:int,r:Rect2) -> void:

@@ -28,6 +28,7 @@ static func plain(text:String) -> bool:
 const HEADER=";slayer-v1 "
 var generation:=0
 var pending:=PackedByteArray()
+var legacy_backup:=PackedByteArray()
 var current_path:=""
 
 static func _bytes(path:String) -> PackedByteArray:
@@ -62,13 +63,33 @@ static func _decode(data:PackedByteArray) -> Dictionary:
 static func read(path:String) -> ConfigFile:
     return _decode(_bytes(path)).get("config")
 
+# Version 2.1.2 wrote the complete ConfigFile to .tmp before replacing the
+# primary. Its final field can be lost while a shorter prefix still parses.
+func _prefer_legacy_temp(main:ConfigFile,temp:ConfigFile,data:PackedByteArray) -> bool:
+    if FileAccess.get_modified_time(current_path+".tmp")<FileAccess.get_modified_time(current_path): return false
+    if temp.encode_to_text().to_utf8_buffer()!=data: return false
+    for section in main.get_sections():
+        for key in main.get_section_keys(section):
+            if not temp.has_section_key(section,key): return false
+    return true
+
 func recover(path:String) -> ConfigFile:
     current_path=path
     pending=PackedByteArray()
-    var main:=_decode(_bytes(path))
+    legacy_backup=PackedByteArray()
+    var primary:=_bytes(path)
+    var main:=_decode(primary)
     var data:=_bytes(path+".tmp")
     var temp:=_decode(data)
-    # Unnumbered legacy saves tie at zero. Prefer the primary on any tie.
+    if main.get("version",-1)==0 and temp.get("version",-1)==0 and data!=primary:
+        # Timestamps can tie within one second. Preserve the other candidate
+        # before replacing either file, even if that requires a later retry.
+        var prefer_temp:=_prefer_legacy_temp(main.config,temp.config,data)
+        generation=0
+        pending=data
+        legacy_backup=primary if prefer_temp else data
+        _promote()
+        return temp.config if prefer_temp else main.config
     if temp.get("version",-1)>main.get("version",-1):
         generation=temp.version
         pending=data
@@ -87,9 +108,30 @@ func _replace(source:String,dest:String) -> Error:
 func _promote() -> Error:
     var tmp:=current_path+".tmp"
     if _bytes(tmp)!=pending: return ERR_FILE_CORRUPT
-    var status:=_replace(tmp,current_path)
-    if status==OK: pending=PackedByteArray()
+    var destination:=current_path
+    if not legacy_backup.is_empty():
+        var backup:=current_path+".legacy"
+        if legacy_backup==pending:
+            destination=backup
+        elif _bytes(backup)!=legacy_backup:
+            var saved:=_write_verified(backup,legacy_backup)
+            if saved!=OK: return saved
+    var status:=_replace(tmp,destination)
+    if status==OK:
+        pending=PackedByteArray()
+        legacy_backup=PackedByteArray()
     return status
+
+func _write_verified(path:String,bytes:PackedByteArray) -> Error:
+    var file:=FileAccess.open(path,FileAccess.WRITE)
+    if file==null: return FileAccess.get_open_error()
+    var stored:=_store(file,bytes)
+    file.flush()
+    var status:=file.get_error()
+    file.close()
+    if not stored or status!=OK or _bytes(path)!=bytes:
+        return ERR_FILE_CANT_WRITE
+    return OK
 
 func write(path:String,cfg:ConfigFile) -> Error:
     if current_path!=path: recover(path)
@@ -103,14 +145,8 @@ func write(path:String,cfg:ConfigFile) -> Error:
     var digest:=(serial+"\n"+text).sha256_text()
     var bytes:=(HEADER+serial+" "+digest+"\n"+text).to_utf8_buffer()
     if bytes.size()>MAX_BYTES or serial.length()>18 or not plain(text): return ERR_INVALID_DATA
-    var file:=FileAccess.open(path+".tmp",FileAccess.WRITE)
-    if file==null: return FileAccess.get_open_error()
-    var stored:=_store(file,bytes)
-    file.flush()
-    var status:=file.get_error()
-    file.close()
-    if not stored or status!=OK or _bytes(path+".tmp")!=bytes:
-        return ERR_FILE_CANT_WRITE
+    var status:=_write_verified(path+".tmp",bytes)
+    if status!=OK: return status
     generation+=1
     pending=bytes
     return _promote()

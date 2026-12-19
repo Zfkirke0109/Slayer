@@ -104,12 +104,22 @@ func run() -> void:
     check(g.winter.knockdowns.is_empty(),"command post clears the previous encounter")
     # Require stable instance IDs on every draw through a seven-atlas set.
     var ids:={}
-    for frame in range(10,16):
+    for frame in [10,11,12,13,65,66]:
         for key in 7:
             var rid:int=g.winter.sheet(key,frame).get_instance_id()
             if frame==10: ids[key]=rid
             check(ids[key]==rid,"visible atlas was evicted")
-    g.winter.sheet(1,17)
+    if target!="":
+        g.guide.open(g)
+        for section in [2,3,7,8,9]:
+            g.guide.select(g,section)
+            g.queue_redraw()
+            await RenderingServer.frame_post_draw
+        g.guide.back(g)
+        for key in 7:
+            check(g.winter.sheet(key,200).get_instance_id()==ids[key],"guide displaced combat atlas")
+    g.winter.sheet(1,201)
+    g.winter.sheet(1,202)
     check(g.winter.sheets.size()==6,"trim idle atlases")
     g.commit_best()
     DirAccess.remove_absolute(g.save_path)

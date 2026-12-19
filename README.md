@@ -119,7 +119,7 @@ The Briar Chainsaw costs 15,750 coins on armory page three. The twelve Keep item
 
 Clearing a Keep stage awards its item immediately, including the corresponding stage in the main campaign. A checkpoint advances when every preceding stage is complete. An older save with a recorded out-of-order win receives any missing item on load.
 
-Saves include a sequence number and checksum. At startup, the game compares the primary file with any interrupted write and uses the newest complete copy. A failed rename is retried before the temporary file can be reused. Existing unnumbered saves remain readable.
+Saves include a sequence number and checksum. At startup, the game compares the primary file with any interrupted write and uses the newest complete copy. A failed rename is retried before the temporary file can be reused. If two unnumbered saves differ, the game keeps the other copy in `watch.cfg.legacy`. It prefers a temporary file with an equal or newer timestamp only when the file matches the legacy writer's format and includes all the primary save's fields.
 
 ### Scope and testing notes
 
