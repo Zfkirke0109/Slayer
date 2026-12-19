@@ -49,8 +49,8 @@ func play_laps(start:int,laps:int) -> void:
         var maps:={}
         var seen:={}
         var bosses:={}
-        for slot in 54:
-            var n:int=lap*54+slot
+        for slot in 64:
+            var n:int=lap*64+slot
             var title:String=m.stage_title(n)
             expect(not maps.has(title),"map repeated before lap end")
             maps[title]=true
@@ -74,39 +74,39 @@ func play_laps(start:int,laps:int) -> void:
             expect(m.stage==n+1 and m.stage_title(m.stage)==preview,"preview and next stage agree")
             expect(m.mode==Model.Mode.PLAY and m.power>=power and m.score==score and m.bag.coins==coins,"continuous run")
             expect(m.tempo==Model.pace_bonus(n+1),"continuous difficulty")
-        expect(maps.size()==54 and expected_maps.all(func(t):return maps.has(t)),"all 54 maps")
-        expect(bosses.size()==30 and bosses.has(66),"29 combat bosses plus one clock challenge")
-        expect(seen.size()==171 and range(171).all(func(id):return seen.has(id)),"all 171 profiles")
+        expect(maps.size()==64 and expected_maps.all(func(t):return maps.has(t)),"all 64 maps")
+        expect(bosses.size()==40 and bosses.has(66),"39 combat bosses plus one clock challenge")
+        expect(seen.size()==251 and range(251).all(func(id):return seen.has(id)),"all 251 profiles")
         print("Start ",start+1,", lap ",lap+1,": ",maps.size()," maps / ",seen.size()," profiles / ",bosses.size()," encounters / next round ",m.stage+1)
     if laps>=2:
         for group in Model.Gear.TIERS:
             for id in group: expect(gear.has(id),"armed patrols include item "+str(id))
 
 func _initialize() -> void:
-    expect(Endless.ORDER.size()==54,"itinerary length")
+    expect(Endless.ORDER.size()==64,"itinerary length")
     play_laps(0,3)
     play_laps(49,2)
-    # Exercise all 54 rotated starts plus the boundary from a very late round.
-    for start in 54:
+    # Exercise all 64 rotated starts plus the boundary from a very late round.
+    for start in 64:
         var run=Model.new()
         expect(run.to_chapter(0,0,start),"manual selection")
         var first:String=run.stage_title(0)
         var registered:={}
-        for n in 54:
+        for n in 64:
             run.start_stage(n)
             for id in run.trip.lineup:
                 if id>=25: registered[id]=true
-        expect(registered.size()==146,"all expansion entries guaranteed from start "+str(start))
-        expect(first==run.stage_title(54),"rotation closes")
+        expect(registered.size()==226,"all expansion entries guaranteed from start "+str(start))
+        expect(first==run.stage_title(64),"rotation closes")
         run.start_stage(999999)
         var maps:={}
-        for n in range(999999,1000053):
+        for n in range(999999,1000063):
             maps[run.stage_title(n)]=true
             run.queue_index=run.wave.size()
             for t in 96: run.step(DT,0)
             run.leave_shop()
             run.take_upgrade(0)
             if run.stage!=n+1: break
-        expect(maps.size()==54 and run.stage==1000053 and run.mode==Model.Mode.PLAY,"millionth round continuation")
+        expect(maps.size()==64 and run.stage==1000063 and run.mode==Model.Mode.PLAY,"millionth round continuation")
     print("Endless: %d checks, %d failures."%[checks,failures])
     quit(int(failures>0))

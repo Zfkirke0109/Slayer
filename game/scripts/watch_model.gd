@@ -7,6 +7,8 @@ const Captains=preload("res://scripts/captains.gd")
 const Trip=preload("res://scripts/expedition.gd")
 const Endless=Trip.Endless
 const Gear=preload("res://scripts/foe_gear.gd")
+const Arsenal=preload("res://scripts/arsenal.gd")
+const FINISH_HOLD:=1.52
 var trip=Trip.new()
 var bolts:Array=[]
 var footing:=0.0
@@ -14,12 +16,14 @@ var switch_time:=0.0
 var old_item:=-1
 var motor:=0.0
 var swing_age:=1.0
+var forge=Arsenal.Forge.new()
+var outfit_worn:=false
 
 func stage_title(number:int) -> String:
     if trip.route==0:
         return Endless.title(Endless.position(number,trip.offset),NAMES)
     if trip.route==Trip.Story.ROUTE: return Trip.Story.title(number,NAMES)
-    if trip.route==6: return NAMES[number%NAMES.size()]
+    if trip.route==6 and number not in Trip.RIVER_ROUNDS and number not in Trip.RELAY_ROUNDS: return NAMES[number%NAMES.size()]
     return trip.title(number)
 
 func blocked() -> bool:
@@ -30,8 +34,7 @@ func grounded() -> bool:
 
 func to_chapter(route:int,number:int,first_map:int=0) -> bool:
     if route<0 or route>=Trip.ROUTES.size() or number<0 or number>=Trip.length(route): return false
-    if route==5 and bag.endless_record<Trip.KEEP_AT: return false
-    if number>int(bag.records.get(str(route),0)) or (route==0 and number>0): return false
+    if route==0 and number>0: return false
     trip.route=route
     trip.offset=posmod(first_map,Endless.ORDER.size()) if route==0 else first_map
     if route==5 or number>0:
@@ -74,8 +77,15 @@ func leave_shop() -> void:
 
 func buy(index:int) -> bool:
     if mode != Mode.SHOP or not bag.purchase(index): return false
-    emit_cue("upgrade", x)
+    if Arsenal.is_outfit(index): Arsenal.wear(self,Arsenal.piece(index).key)
+    emit_cue("upgrade",x)
     return true
+
+# Apply permanent outfitter pieces once, when a run starts.
+func wear_outfit() -> void:
+    if outfit_worn: return
+    outfit_worn=true
+    for key in bag.outfit: Arsenal.wear(self,key)
 
 const NAMES = ["Lantern Clearing", "Blackwater Jetty", "Hollow Bell Tower",
     "Cinder Gorge", "Frostfall Pass", "Sunken Abbey",
@@ -210,11 +220,12 @@ func start_stage(number: int) -> void:
     intro_left=0.0
     tempo = pace_bonus(number)
     rank_counts.fill(0)
-    ducking = false
-    pending_slot = -1
+    ducking=false
+    pending_slot=-1
     arena = stage%NAMES.size()
     trip.reset(self)
     bolts.clear()
+    forge.reset()
     footing=0
     motor=0
     swing_age=1
@@ -228,7 +239,7 @@ func start_stage(number: int) -> void:
     x = 480.0
     height = 0.0
     vy = 0.0
-    facing = 1
+    facing=1
     stage_time = 0.0
     stage_kills = 0
     queue_index = 0
@@ -241,8 +252,8 @@ func start_stage(number: int) -> void:
     dash = 0.0
     dash_cd = 0.0
     walk_input = 0.0
-    combo = 0
-    combo_time = 0.0
+    combo=0
+    combo_time=0.0
     enemies.clear()
     shots.clear()
     hit_ids.clear()
@@ -263,6 +274,8 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
     if kind==3:
         toughness+=16+5*veteran+mini(65,stage*2)
         if profile==Endless.VESPER: toughness+=64
+        if profile>=Endless.CHIEFS: toughness+=45+12*(profile-Endless.CHIEFS)
+        elif profile>=Endless.MASTERS: toughness+=32+12*(profile-Endless.MASTERS)
     elif kind==1: toughness+=veteran/4
     if profile>=Endless.FIRST_OFFICER and kind!=3: toughness+=2+veteran/6
     var foe = {"id":next_id, "beat":0, "kind":kind, "profile":profile, "x":-32.0 if side==1 else 992.0,
@@ -288,7 +301,11 @@ func spawn(kind: int, side: int, uniform:int=-1,armed:bool=false) -> Dictionary:
 func clear_exchange() -> void:
     shots.clear()
     bolts.clear()
+    forge.disarm()
     trip.zones.clear()
+    trip.dark=0
+    trip.slow=0
+    trip.atlas_keys=0
     motor=0
     footing=0
     eggs.clear()
@@ -316,6 +333,9 @@ const COURTS={17:19,8:34,20:24,18:29,9:39,21:34,19:24,22:19,23:39,24:44,Endless.
 var in_court:=false
 
 static func court_for(id:int) -> int:
+    if id>=Endless.CHIEFS: return Endless.RELAY+id-Endless.CHIEFS
+    if id>=Endless.MASTERS: return Endless.RIVER+id-Endless.MASTERS
+    if id==52: return 5
     if COURTS.has(id): return COURTS[id]
     if id<Trip.KEEP: return [19,24,34,39,44,29][(id-Trip.FIRST)%6]
     return 19+5*(id-Endless.FIRST_WING_BOSS)
@@ -396,6 +416,7 @@ func attack() -> void:
     if mode!=Mode.PLAY or blocked() or slash_cd>0.0: return
     if trip.clock>=0: return
     if pending_slot>=0 and dash<=0: commit_swap()
+    if bag.equipped>=Arsenal.FIRST: Arsenal.on_attack(self)
     swing_age=0
     if bag.equipped in [6,20]: motor=.26
     if absf(walk_input)<0.15:
@@ -420,15 +441,18 @@ func stretch() -> float:
 func strike() -> void:
     var gear:Dictionary=bag.item()
     var finish:=combo_step==3
+    if bag.equipped>=Arsenal.FIRST:
+        Arsenal.strike(self,gear,finish)
+        return
     var reach:float=gear.reach+(26 if finish else 0)
     var rear:float=reach if gear.key in ["scythe","sun"] or (gear.key=="hammer" and finish) else 17.0
     if gear.key=="storm" and finish: reach=265.0
     var slot:int=bag.equipped
-    if slot in [24,26,30,31]: rear=reach
-    if slot in [25,27,29,32]:
+    if slot in[24,26,30,31,33]: rear=reach
+    if slot in[25,27,29,32,35]:
         if not egg_launched:
             egg_launched=true
-            var paths:Array={25:[-80,0,80],27:[0],29:[-24,24],32:[0]}[slot]
+            var paths: Array={25: [-80,0,80],27: [0],29: [-24,24],32: [0],35: ([-62,0,62] if finish else[0])}[slot]
             for offset in paths:
                 bolts.append({"x":x,"h":height+(13 if slot==32 and combo_step==2 else 44),
                     "v":facing*(360 if slot==27 else 458),"vy":offset,"age":0.0,"slot":slot,
@@ -440,7 +464,7 @@ func strike() -> void:
             egg_launched=true
             eggs.append({"x":clampf(x+facing*reach,18,942),"h":height+52.0,
                 "vy":120.0,"v":facing*88.0,"wide":gear.key=="comet"})
-    if gear.key in ["saber","parasol","castle_weapon_03"]:
+    if gear.key in["saber","parasol","castle_weapon_03","grapnel"]:
         for shot in shots:
             if shot.delay>0: continue
             var distance:float=(shot.x-x)*facing
@@ -456,7 +480,8 @@ func strike() -> void:
         hit_ids[foe.id]=true
         var amount:int=power+gear.bonus+(finisher_bonus if finish else 0)
         if gear.key=="star" and finish: amount*=2
-        if gear.key=="frost" or (icy and finish): foe.chill=2.0
+        if gear.key=="weir_key" and finish: foe.ward=0
+        if gear.key=="frost" or ((icy or gear.key=="oar") and finish): foe.chill=2.0
         if foe.kind!=3:
             var shove:=30.0 if finish else 15.0
             match gear.key:
@@ -466,7 +491,9 @@ func strike() -> void:
                 "claw": shove=-minf(47.0,maxf(0,absf(along)-35.0))
                 "spring":
                     if finish: shove+=69.0
-                "hook": shove=-minf(65.0,maxf(0,absf(along)-32.0))
+                "weir_key":
+                    if finish: shove+=76.0
+                "hook","grapnel": shove=-minf(65.0,maxf(0,absf(along)-32.0))
             # Veterans recover their footing between interrupts. Repeated
             # rapid hits still deal damage but cannot reset every attack tell.
             if foe.poise<=0:
@@ -508,7 +535,7 @@ func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
     var direction:int=1 if foe.x>x else (-1 if foe.x<x else facing)
     # Let the last reaction land before the command post or face-off clears the scene.
     if queue_index<wave.size() and (wave[queue_index]==3 or (boss_profile in Captains.LEADERS and queue_index==wave.size()-3)):
-        spawn_in=maxf(spawn_in,.81)
+        spawn_in=maxf(spawn_in,FINISH_HOLD)
     events.append(["down",foe.x,foe.h+58,reward,foe.profile,foe.face,direction,motion,foe.h,bag.equipped,combo])
 
 func advance_specials(dt:float) -> void:
@@ -537,6 +564,7 @@ func advance_specials(dt:float) -> void:
         for foe in enemies:
             if absf(foe.x-egg.x)<(144 if egg.wide else 108): deal_hit(foe,power+2,"burst")
     eggs=eggs.filter(func(egg): return egg.h>0)
+    Arsenal.tick(self,dt)
 
 func damage(amount: int, origin: float) -> void:
     if invuln>0.0 or mode!=Mode.PLAY: return
@@ -564,6 +592,7 @@ func launch(px:float, h:float, speed:float, kind:int, delay:float=0.0) -> void:
     shots.append({"x":px,"h":h,"v":speed*(1.0+.30*tempo),"kind":kind,"age":0.0,"delay":delay})
 
 func release_attack(e:Dictionary) -> void:
+    e.h=0.0
     if e.kind==3: e.art_in=maxi(0,e.art_in-1)
     if e.gear_turn:
         Gear.release(self,e)
@@ -597,12 +626,24 @@ func advance_foe(e:Dictionary, dt:float) -> void:
     e.poise=maxf(0,e.poise-dt)
     e.decoy=maxf(0,e.decoy-dt)
     e.flash=maxf(0,e.flash-dt)
+    # Frozen solid: no movement, tells or animation until the ice thaws or shatters.
+    if e.get("frozen",0.0)>0:
+        e.frozen=maxf(0,e.frozen-dt)
+        return
+    # Launched by the spade: a ballistic arc, then a short stagger on landing.
+    if e.get("vh",0.0)!=0.0:
+        e.vh-=1250*dt
+        e.h=maxf(0,e.h+e.vh*dt)
+        if e.h<=0:
+            e.vh=0.0
+            e.stun=maxf(e.stun,.18)
+        return
     if e.chill>0:
         e.chill=maxf(0,e.chill-dt)
         dt*=.82 if e.kind==3 else .48
     e.phase+=dt*(6.9 if e.kind==1 else 4.8)
     if e.stun>0:
-        e.h=move_toward(e.h,0,dt*160.0)
+        e.h=move_toward(e.h,0,dt*maxf(160.0,e.h/e.stun))
         e.stun-=dt
         return
     if e.kind==3 and e.state=="special":
@@ -678,7 +719,7 @@ func step(dt:float, move:float) -> void:
         finish_delay-=dt
         trip.departure=maxf(0,trip.departure-dt)
         if finish_delay<=0:
-            bag.complete(trip.route,stage+1)
+            bag.clear_stage(trip.route,stage+1)
             mode=Mode.SUPPLY
             shop()
             emit_cue("chime",x)
@@ -745,10 +786,11 @@ func step(dt:float, move:float) -> void:
     if queue_index==wave.size() and enemies.is_empty() and trip.clock<0:
         trip.zones.clear()
         bolts.clear()
+        forge.disarm()
         motor=0
         shots.clear()
         score+=100+hp*12
-        finish_delay=1.52
+        finish_delay=FINISH_HOLD
         slash=0
         dash=0
         eggs.clear()

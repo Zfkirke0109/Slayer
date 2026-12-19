@@ -5,7 +5,8 @@ from PIL import Image
 from pathlib import Path
 import math
 
-ART=Path(__file__).resolve().parents[2]/'game/art'
+ART=Path(__file__).resolve().parents[2]/'build/legacy-preview/art'
+ART.mkdir(parents=True,exist_ok=True)
 def shape(d,c,w=2):return path(d,c,ink,w)
 def line(d,c,w):return path(d,'none',c,w)
 def gear(k):

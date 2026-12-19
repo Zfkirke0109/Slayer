@@ -55,59 +55,132 @@ def background():
     bg.alpha_composite(halo(1040,375,(242,123,40),138),(120,373))
     return bg
 
-def flames(im,t,x,y,s):
-    d=ImageDraw.Draw(im)
-    def xy(a,b):return x+s*a,y+s*b
-    for i in range(15):
-        a=i*math.tau/15;cx,cy=xy(math.cos(a)*95,math.sin(a)*22)
-        d.ellipse((cx-16*s,cy-10*s,cx+16*s,cy+9*s),fill=['#6b493b','#88614a','#584139'][i%3],outline='#2c2529',width=2)
-    for a in (1,-1):
-        d.line([xy(-70,8*a),xy(70,-8*a)],'#42262a',int(19*s))
-        d.line([xy(-70,8*a-4),xy(70,-8*a-4)],'#b35e31',int(4*s))
-    for i in range(7):
-        dx=(i-3)*15; h=125-abs(i-3)*18+15*math.sin(t*6+i*1.37)
-        drift=12*math.sin(t*5+i*.83)
-        for fraction,color in [(1,'#f16b27'),(.74,'#ffac2f'),(.44,'#ffe995')]:
-            q=h*fraction
-            d.polygon([xy(dx-23*fraction,-4),xy(dx-19*fraction,-q*.37),xy(dx+drift,-q*.73),xy(dx+drift*.35-4,-q),xy(dx+17*fraction,-q*.53),xy(dx+22*fraction,-q*.25),xy(dx+13*fraction,0)],color)
-    for i in range(38):
-        f=(t*(.26+.029*(i%7))+i*.614)%1
-        px,py=xy(55*math.sin(i*21)+27*f*math.sin(t+i*5)+36*f,-46-f*226)
-        d.line((px,py,px-2*s,py+4*s),'#ffe68c' if f<.58 else '#dc8241',max(1,round(3*s*(1-f))))
-    im.alpha_composite(glow,(round(x-glow.width/2),round(y-glow.height/2-50*s)))
+# Stage-space anchors, in order from back to front. The pan stays on the
+# camp side of each scout in both shots, even as the camera crosses the scene.
+CUT=2.46
+FIRE=(610,554)
+PATROL=((4,450,400,.91),(3,667,396,.91),(2,275,498,.87),(8,887,485,1.07),
+        (0,136,604,.94),(7,1093,603,1.09),(1,852,661,1.04),(6,371,669,1.07))
 
-@lru_cache(maxsize=120)
-def patrol(kind,phase,mirror):
-    pic=raster(group(scout(kind,phase*math.tau/16),'translate(25 0)'),248,240,1.5)
+def project(distant,x,y):
+    if distant: return 382+x*.64,137+y*.64
+    return x,y
+
+def flicker(t):
+    return .76+.12*math.sin(7*t)+.07*math.sin(12*t+1)+.05*math.cos(19*t)
+
+def stones(front):
+    shapes=[]
+    for i in range(16):
+        if (0<i<8)!=front: continue
+        a=i*math.tau/16
+        x,y=math.cos(a)*94,math.sin(a)*25
+        block=path('M-20 5L-17 -5 -8 -11 7 -12 18 -6 20 3 12 10 -9 10Z',
+                   ['#6c4c40','#7d5742','#504044'][i%3],'#241d27',2.5)
+        block+=path('M-17 -3L-8 -10 6 -11 16 -6 5 -4 -7 -5Z','#c38959' if front else '#a97957')
+        block+=path('M-18 3L-9 7 6 5 18 0 12 8 -9 9Z','#483032')
+        shapes.append(group(block,f'translate({x} {y}) rotate({6*math.sin(i*17)})'))
+    return ''.join(shapes)
+
+def firepit(front):
+    if front: return stones(True)
+    svg=path('M-118 7Q-111 -28 0 -31Q104 -34 120 7Q115 40 0 42Q-113 40 -118 7Z','#261d23')
+    svg+=stones(False)
+    for angle in [-10,11]:
+        log=path('M-76 -9H75L77 9H-76Z','#74391e','#201d22',3)
+        log+=path('M-74 -5H67M-63 3H-27M24 4H52','none','#eb7a2e',3)
+        log+=path('M-51 -7L-45 1 -36 -7M26 -6L40 3 46 -5','none','#352326',3)
+        for x in [-74,74]:
+            log+=circle(x,0,10,'#301e22')+circle(x,0,7,'#d79052')+circle(x,0,4,'#783e2b')
+        svg+=group(log,f'rotate({angle})')
+    return svg
+
+def embers(t):
+    parts=[]
+    for i in range(28):
+        age=(t*(.28+.019*(i%8))+i*.618034)%1
+        x=45*math.sin(13*i)+age*(22+17*math.sin(2*t+i))
+        y=-39-age*(142+i%9*8)
+        alpha=min(1,age*12,(1-age)*4)
+        parts.append(f'<path d="M{x} {y}l{-2*math.sin(i+t)} {2+i%5}" stroke="#ffdb7e" stroke-width="{1.2+i%3*.58}" stroke-linecap="round" opacity="{alpha}"/>')
+    return ''.join(parts)
+
+@lru_cache(None)
+def pit(front,scale):
+    return raster(group(firepit(front),'translate(128 272)'),256,320,scale*2)
+
+def flames(im,t,x,y,s):
+    # Composite an antialiased fire in depth order. The shadow, light pool
+    # and stones share the same footing as the animated tongues.
+    power=flicker(t)
+    glow=fireglow[s]
+    lit=glow.copy()
+    lit.putalpha(glow.getchannel('A').point(lambda a:a*power))
+    im.alpha_composite(lit,(round(x-lit.width/2),round(y-lit.height/2-49*s)))
+    patch=pit(False,s).copy()
+    tongues=[]
+    for layer,(scale,color) in enumerate([(1,'#ea4921'),(.78,'#ff8d21'),(.53,'#ffcd43'),(.29,'#fff2a1')]):
+        for i in range(-3,4):
+            u=7.1*t+1.88*i+.42*layer
+            h=scale*(131-21*abs(i)+12*math.sin(u)+10*math.cos(t*11+i))
+            w=(25-2*abs(i))*scale
+            tip=12*math.sin(u)+8*math.cos(4*t+i)
+            bend=10*math.cos(u*.75)
+            body=path(f'M{-w} 1 Q{-w*1.45} {-h*.26} {bend-w*.52} {-h*.57} '
+                      f'Q{bend+w*.2} {-h*.7} {tip} {-h} '
+                      f'C{tip+w*.23} {-h*.59} {w*1.6} {-h*.38} {w} 0 Q0 8 {-w} 1Z',color)
+            tongues.append(group(body,f'translate({i*15*scale} {-6+layer})'))
+    patch.alpha_composite(raster(group(''.join(tongues)+embers(t),'translate(128 272)'),256,320,s*2))
+    patch.alpha_composite(pit(True,s))
+    patch=patch.resize((round(256*s),round(320*s)),Image.Resampling.LANCZOS)
+    im.alpha_composite(patch,(round(x-128*s),round(y-272*s)))
+
+@lru_cache(maxsize=256)
+def patrol(kind,phase,mirror,size):
+    art=group(scout(kind,phase*math.tau/48),'translate(25 0)')
+    pic=raster(art,248,240,2*size)
+    pic=pic.resize((round(248*size),round(240*size)),Image.Resampling.LANCZOS)
     return ImageOps.mirror(pic) if mirror else pic
 
+def layout(t):
+    distant=t<CUT
+    scale=.64 if distant else 1.
+    for j,(kind,cx,cy,size) in enumerate(PATROL):
+        x,y=project(distant,cx,cy)
+        size*=scale
+        mirror=cx<FIRE[0]
+        foot=x+(29 if mirror else -29)*size
+        footing=(foot-51*size,y-7*size,foot+51*size,y+9*size)
+        phase=round(t*(13+j%4)+j*7.7)%48
+        pic=patrol(kind,phase,mirror,size)
+        yield pic,(round(x-124*size),round(y-229*size)),footing
+
 def campsite(t):
-    distant=t<2.46
+    distant=t<CUT
+    scale=.64 if distant else 1.
     im=far_camp.copy() if distant else camp.copy()
-    d=ImageDraw.Draw(im)
-    cast=[(4,516,480,.98),(3,707,483,.98),(2,371,541,.91),(8,895,530,1.23),
-          (0,219,605,1.00),(7,1067,623,1.22),(1,800,667,1.05),(6,470,687,1.12)]
-    for j,(kind,x,y,size) in enumerate(cast):
-        if distant:
-            x,y,size=round(382+x*.64),round(137+y*.64),size*.64
-        d.ellipse((x-60*size,y-11,x+64*size,y+7),fill='#22302b')
-        pic=patrol(kind,int(t*5+j*2.7)%16,x<630)
-        pic=pic.resize((round(248*size),round(240*size)),Image.Resampling.BILINEAR)
-        im.alpha_composite(pic,(int(x-124*size),int(y-229*size)))
-    if distant: flames(im,t,770,511,.76)
-    else: flames(im,t,607,584,1.13)
+    draw=ImageDraw.Draw(im)
+    fx,fy=project(distant,*FIRE)
+    actors=[]
+    for pic,pos,footing in layout(t):
+        draw.ellipse(footing,fill='#1d2826')
+        actors.append((pic,pos))
+    for pic,pos in actors[:4]: im.alpha_composite(pic,pos)
+    flames(im,t,fx,fy,1.06*scale)
+    for pic,pos in actors[4:]: im.alpha_composite(pic,pos)
     return im
+
 
 def shot(t):
     if t<CUE:
         im=campsite(t)
-        if t<2.46:
+        if t<CUT:
             scale=2.16
             guard=ImageOps.mirror(raster(knight(t,question=.55*smooth(.15,2.1,t)),520,520,scale))
             im.alpha_composite(guard,(round(-334+44*smooth(.05,2,t)),-5))
         else:
-            crop=round(30*smooth(2.46,7,t))
-            im=im.crop((crop,crop//2,W-crop,H-crop//2)).resize((W,H),Image.Resampling.BILINEAR)
+            crop=30*smooth(CUT,CUE,t)
+            im=im.resize((W,H),Image.Resampling.BICUBIC,box=(crop,crop*H/W,W-crop,H-crop*H/W))
     else:
         im=woods.copy()
         ext=smooth(CUE,CUE+1.29,t)
@@ -122,9 +195,9 @@ def shot(t):
             x=120+(i*217)%950+23*math.sin(t+i)
             y=720-f*500
             ImageDraw.Draw(im).ellipse((x,y,x+2,y+3),'#ffd387')
-    shift=round(14*math.sin(t*1.45)+38*smooth(.1,1.9,t)+(58 if t>=2.46 else 0))
-    im.alpha_composite(bush,(-shift,18))
-    im.alpha_composite(right,(shift,3))
+    shift=round(14*math.sin(t*1.45)+38*smooth(.1,1.9,t)+(58 if t>=CUT else 0))
+    im.alpha_composite(bush,(-shift-(185 if CUT<=t<CUE else 0),18))
+    im.alpha_composite(right,(shift+(172 if CUT<=t<CUE else 71 if t<CUE else 0),3))
     im.alpha_composite(shadow)
     return im.convert('RGB')
 
@@ -156,7 +229,7 @@ woods=forest().filter(ImageFilter.GaussianBlur(2.1))
 woods.alpha_composite(Image.new('RGBA',(W,H),(9,21,33,56)))
 bush=leaves(82)
 right=ImageOps.mirror(leaves(11))
-glow=halo(412,370,(255,127,22),92)
+fireglow={s:halo(round(486*s),round(377*s),(255,125,24),128) for s in (1.06,1.06*.64)}
 edgeglow=halo(1130,640,(255,126,50),55)
 shadow=Image.new('RGBA',(W,H),(4,9,19))
 y,x=np.ogrid[-1:1:H*1j,-1:1:W*1j]
@@ -169,14 +242,20 @@ if __name__=='__main__':
         for i,t in enumerate([1,4,7.02,7.86,8.68,9.7]):
             board.paste(shot(t).resize((600,337)),(i%2*600,i//2*337))
         board.save(work/'review.jpg',quality=93)
-        menu()
         sys.exit()
-    audio=mix(work)
-    menu()
-    shot(0).resize((960,540)).save(DRAW/'scout_first.webp',quality=90)
-    cmd=['ffmpeg','-nostdin','-y','-loglevel','error','-f','rawvideo','-pixel_format','rgb24','-video_size','1280x720','-framerate',str(FPS),'-i','pipe:0','-i',str(audio),'-c:v','libx264','-threads','5','-pix_fmt','yuv420p','-crf','19','-preset','fast','-g','100','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(LENGTH),str(MOVIE)]
+    audio=Path(sys.argv[sys.argv.index('--audio')+1]) if '--audio' in sys.argv else mix(work)
+    if '--film-only' not in sys.argv: menu()
+    encoding=['-c:a','copy'] if '--audio' in sys.argv else ['-c:a','aac','-b:a','192k']
+    cmd=['ffmpeg','-nostdin','-y','-loglevel','error','-f','rawvideo','-pixel_format','rgb24','-video_size','1280x720','-framerate',str(FPS),'-i','pipe:0','-i',str(audio),'-map','0:v:0','-map','1:a:0','-c:v','libx264','-threads','5','-pix_fmt','yuv420p','-crf','17','-preset','fast','-g','100',*encoding,'-movflags','+faststart','-t',str(LENGTH),str(work/'prologue.mp4')]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as video:
-        for i in range(math.ceil(LENGTH*FPS)):
+        for i in range(round(LENGTH*FPS)):
             video.stdin.write(shot(i/FPS).tobytes())
         video.stdin.close()
         if video.wait(): raise RuntimeError('Movie encode failed')
+
+    # Use frame zero of the encoded movie for the Android placeholder.
+    import shutil
+    output=work/'prologue.mp4'
+    raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(output),'-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','-'])
+    Image.frombytes('RGB',(W,H),raw).save(DRAW/'scout_first.webp',lossless=True)
+    shutil.copyfile(output,MOVIE)

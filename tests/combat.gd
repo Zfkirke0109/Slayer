@@ -247,7 +247,9 @@ func _initialize() -> void:
         check(group.size()>0 and group.size()<=10,"valid shop page")
         catalog.append_array(group)
     catalog.sort()
-    check(catalog==range(33),"every slot displayed exactly once")
+    var slots:Array=range(M.Armory.ITEMS.size())
+    for i in M.Arsenal.OUTFIT.size(): slots.append(M.Arsenal.OUTFIT_BASE+i)
+    check(catalog==slots,"every slot displayed exactly once")
     for slot in [9,10,18,19]:
         var single=M.Armory.new()
         single.coins=M.Armory.ITEMS[slot].price
@@ -309,7 +311,7 @@ func _initialize() -> void:
     var infinite=M.new()
     for number in range(160):
         infinite.start_stage(number)
-        check(infinite.arena==M.Endless.arena(number%54) and not infinite.wave.is_empty(),"arena rotation")
+        check(infinite.arena==M.Endless.arena(number%64) and not infinite.wave.is_empty(),"arena rotation")
         check((infinite.wave.back()==3)==(infinite.boss_profile>=0),"boss schedule")
         infinite.queue_index=infinite.wave.size()
         ticks(infinite,100)
@@ -319,7 +321,7 @@ func _initialize() -> void:
         infinite.take_upgrade(number%3)
         check(infinite.stage==number+1 and infinite.mode==M.Mode.PLAY,"endless transition")
     infinite.start_stage(999999)
-    check(infinite.wave.size()<=23 and infinite.arena==M.Endless.arena(999999%54),"millionth round bounded")
+    check(infinite.wave.size()<=23 and infinite.arena==M.Endless.arena(999999%64),"millionth round bounded")
     var alien=M.new()
     alien.bag.coins=11200
     alien.bag.purchase(10)
@@ -346,7 +348,7 @@ func _initialize() -> void:
     check(ram_target.hp==ram_target.max_hp-4,"ram dash deals damage once")
     var seen:Dictionary={}
     var cycle:Array=[]
-    for number in range(108):
+    for number in range(128):
         var patrol=M.new()
         patrol.start_stage(number)
         var mixed:Dictionary={}
@@ -363,7 +365,7 @@ func _initialize() -> void:
                 patrol.evade()
                 ticks(patrol,24)
                 check(patrol.intro_left>0 and patrol.stage_time==before_intro and patrol.hp==at_hp and patrol.slash<=0,"cinematic freezes combat")
-                if number<54: patrol.end_intro()
+                if number<64: patrol.end_intro()
                 else: ticks(patrol,211)
                 if patrol.boss_profile==M.Trip.CHERUB:
                     check(patrol.enemies.is_empty() and patrol.trip.clock>0,"clock after skip or timeout")
@@ -383,7 +385,7 @@ func _initialize() -> void:
                     check(scout.profile==patrol.boss_profile,"boss schedule")
                     if scout.profile<25:
                         cycle.append(scout.profile)
-                        check(scout.profile==M.Captains.profile(number%54),"original captain schedule")
+                        check(scout.profile==M.Captains.profile(number%64),"original captain schedule")
                 elif not patrol.command_post:
                     mixed[scout.profile]=true
                 if patrol.command_post:
@@ -395,10 +397,10 @@ func _initialize() -> void:
             patrol.events.clear()
         check(count==patrol.wave.size() and patrol.mode==M.Mode.SHOP,"every roster reaches armory")
         check(clips==int(patrol.boss_profile>=0),"one face-off per boss")
-        if number%54==4:
+        if number%64==4:
             for member in 17: check(mixed.has(member),"full roster muster")
         check(patrol.command_post==(patrol.boss_profile in M.Captains.LEADERS),"post only in adult encounters")
-    check(seen.size()==171 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
+    check(seen.size()==251 and seen.size()==M.RANK_NAMES.size()+M.Trip.D.ACTORS.size(),"all models occur in live waves")
     check(cycle==M.Captains.ORDER+M.Captains.ORDER,"two rotations of ten unique bosses")
     check(M.Captains.CARDS.size()==10 and cycle.slice(0,10).filter(func(id):return id in M.Captains.LEADERS).size()==3,"three adult and seven scout bosses")
     for id in M.Captains.ORDER:
@@ -496,7 +498,7 @@ func _initialize() -> void:
     var fx=preload("res://scripts/knockout.gd").new()
     var seeded=RandomNumberGenerator.new()
     seeded.seed=145
-    fx.burst(450,11,1,M.SCALE[11],1,"lift",0,seeded)
+    fx.burst(450,15,1,M.SCALE[15],1,"lift",0,seeded)
     var initial:int=fx.drops.size()
     for i in 6: fx.tick(1.0/60)
     check(initial>=54 and fx.drops.size()>initial,"moving pieces shed fresh droplets")
@@ -509,8 +511,8 @@ func _initialize() -> void:
     check(landed and fx.splashes.size()>30,"landing adds stains after the first burst")
     fx.clear()
     for i in range(23):
-        var id:int=i%M.RANK_NAMES.size()
-        fx.burst(5 if i%2 else 955,id%15,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
+        var id:int=15+i%5
+        fx.burst(5 if i%2 else 955,id,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
     for i in 480: fx.tick(1.0/60)
     check(fx.pieces.size()==23*8 and fx.moving==0 and fx.drops.is_empty(),"whole maximum wave remains after timers")
     for part in fx.pieces:

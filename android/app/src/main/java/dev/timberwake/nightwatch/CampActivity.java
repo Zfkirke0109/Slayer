@@ -21,7 +21,7 @@ public final class CampActivity extends Activity {
             AMBER = Color.rgb(253, 178, 105), PANEL = Color.rgb(27, 48, 49);
     private Stage stage;
     private OpeningFilm film;
-    private boolean intro, resumed, gles;
+    private boolean intro, resumed, gles, launching;
     private int position;
 
     @Override public void onCreate(Bundle state) {
@@ -55,7 +55,7 @@ public final class CampActivity extends Activity {
         ImageView poster = new ImageView(this);
         poster.setScaleType(ImageView.ScaleType.FIT_XY);
         poster.setImageResource(R.drawable.scout_first);
-        film = new OpeningFilm(this, position, () -> poster.setVisibility(View.GONE), this::showMenu);
+        film = new OpeningFilm(this, position, ready -> poster.setVisibility(ready ? View.GONE : View.VISIBLE), this::showMenu);
         stage.place(film, 0, 0, 960, 540, 0);
         stage.place(poster, 0, 0, 960, 540, 0);
         button("Skip opening", 776, 32, 146, 48, false, v -> showMenu());
@@ -96,6 +96,8 @@ public final class CampActivity extends Activity {
     }
 
     private void startWatch(boolean campaigns) {
+        if (!resumed || launching) return;
+        launching = true;
         Intent i = new Intent(this, WatchActivity.class);
         i.putExtra("command_line_params", new String[]{"--main-pack", "res://watch.pck",
                 "--rendering-method", gles ? "gl_compatibility" : "mobile",
@@ -112,6 +114,7 @@ public final class CampActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        launching = false;
         resumed = true;
         if (film != null) film.setActive(true);
     }

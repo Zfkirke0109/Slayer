@@ -20,7 +20,7 @@ const ARTS={
     49:["Procession of Light","#ffcd6c","rise",95,.03,14,1.23],
     50:["Royal Spin","#7adbff","rush",41,2.,15,1.03],
     51:["Black Wick","#ec9478","back",49,-.07,16,1.07],
-    52:["Mirror Waltz","#ee8afa","cross",64,1.,17,1.14],
+    52: ["Gilded Orbit","#77dcff","cross",64,0.0,17,1.14],
     63:["Minute Hand","#ca9cff","rise",92,-1.,18,1.16],
     64:["Meteor Shower","#ff6866","leap",158,.13,19,1.06],
     65:["Overflow","#ffe07c","back",71,-.14,20,.96],
@@ -31,7 +31,17 @@ const ARTS={
     131:["Totality","#b895ff","rise",134,-.08,25,1.15],
     132:["Crown of Echoes","#ffe080","cross",98,-1.,26,1.16],
     154:["Redaction","#ff7b94","back",34,.06,27,1.10],
-    170:["Peal of Ruin","#ffd077","leap",146,-.03,28,1.18]
+    170: ["Closing Canopy","#a5e18e","leap",146,-.03,28,1.18],
+    201: ["Firefly Canon","#eaff72","rise",89,-.035,29,1.17],
+    202: ["Semaphore Storm","#ff9556","cross",77,0.04,30,1.06],
+    203: ["Copper Whirlpool","#72f2d6","leap",131,0.96,31,1.23],
+    204: ["Breaker Line","#ff82b1","rush",24,-.03,32,1.08],
+    205: ["Open the Floodgates","#96cfff","back",65,-.07,33,1.27],
+    246: ["Firefly Chase","#eeff86","cross",61,-.09,34,1.18],
+    247: ["Split Wake","#6feaff","rush",20,0.04,35,1.13],
+    248: ["Three Sisters","#f3c65b","rise",94,-.03,36,1.25],
+    249: ["Star Trail","#b7c2ff","leap",133,1.0,37,1.17],
+    250: ["Pass the Flame","#ff9554","back",52,-.08,38,1.31]
 }
 const TITLE=0
 const TONE=1
@@ -201,6 +211,62 @@ static func release(m,e:Dictionary) -> void:
             # Three descending peals. The safe space moves from edge to centre.
             for i in 3:
                 var radius:float=373-145*i
-                for side in [-1,1]: t.mark(480+radius*side,65,.65+i*.43,"toll")
+                for side in[-1,1]: t.mark(480+radius*side,65,0.65+i*0.43,"roots")
             t.wave(m,e,1+p,231)
             if p==2: e.ward=1
+        201:
+
+            for j in 6+p:
+                t.mark(80+160*((j*5+e.beat)%6),57,0.72+j*0.23,"lamp")
+            t.volley(m,e,2+p,0.31)
+        202:
+            e.decoy=1.75
+            marks(m,[e.art_from,x,e.art_to,960-x],"bolt",0.76,0.28,59)
+            flanks(m,2+p,true,0.35,243)
+        203:
+            for j in 3+p:
+                var r:=145+117*j
+                for side in[-1,1]:
+                    var px: float=x+r*side
+                    if px>0 and px<960: t.mark(px,50,0.57+j*0.22,"tide")
+            t.wave(m,e,2+p,184)
+        204:
+
+            for j in 3+p:
+                t.mark(lerpf(e.art_to,e.art_from,float(j)/(2+p)),51,0.85+j*0.29,"foam")
+            flanks(m,2+p,false,0.46,209)
+        205:
+            e.ward=1
+            var gap:=clampi(int(x/120)+dir,0,7)
+            for j in 8:
+                if j!=gap: t.mark(60+j*120,53,1.25+0.11*absi(j-gap),"tide")
+            flanks(m,3+p,true,0.38,226)
+        246:
+
+            for j in 4+p:
+                t.mark(lerpf(e.art_to,e.art_from,float(j)/(3+p)),46,0.56+0.23*j,"lamp")
+            t.volley(m,e,2,0.39)
+        247:
+            for j in 2+p:
+                m.launch(e.x,11,(209+j*27)*e.face,1,0.44*j)
+            t.mark(e.art_from,86,1.21,"foam")
+            flanks(m,2,false,0.7,178)
+        248:
+            for root in[155,480,805]:
+                t.mark(root,62,0.78,"bloom")
+                t.mark(root+dir*91,48,1.27,"roots")
+                if p: t.mark(root-dir*91,49,1.81,"bloom")
+            if p==2: t.volley(m,e,2,0.34)
+        249:
+            var order:=[2,0,4,1,5,3]
+            for j in 4+p:
+                t.mark(80+order[j]*160,61,0.76+0.24*j,"sky")
+            e.decoy=1.6
+            if p: t.wave(m,e,1,218)
+        250:
+            e.ward=1
+            for j in 5:
+                var offset: float=dir*(j*174-348)
+                t.mark(480+offset,59,0.74+0.24*j,"lamp")
+            flanks(m,2+p,true,0.41,237)
+            if p==2: t.wave(m,e,1,187)

@@ -17,7 +17,7 @@ func run():
         g.dust.clear()
         g.m.enemies.clear()
         for i in 6:
-            var e=g.m.spawn(0,1,i)
+            var e=g.m.spawn(0,1,67+i)
             e.x=420+16*i
             g.m.deal_hit(e,500,"burst")
         var start=Time.get_ticks_usec()

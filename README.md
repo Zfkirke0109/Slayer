@@ -1,10 +1,10 @@
-# Boy Scout Slayer · 2.0.0
+# Boy Scout Slayer · 2.1.5
 
 Play a black-armored knight in an original side-view arcade brawler. The game features fictional scout patrols, cartoon blood, dismemberment and profanity. The armory and adult command post include two adult novelty collectibles. The opening uses the same illustrated characters as the game. At 7.02 seconds the camera cuts from the campfire to the knight drawing a sword. Choose **Skip opening** or **Replay opening** at camp.
 
-## The Stolen Bell
+## The Stolen Forest
 
-After the opening film, tap **Main campaign** at camp. Start in Lantern Clearing, follow the stolen bell home, search six wings of the castle and chase the thief out into the winter festivals. The arrows around the chapter heading change chapters. Tap a numbered stop to see its map and encounter. Gold marks your selection. A triangle above a stop means a boss or the clock challenge awaits.
+After the opening film, tap **Main campaign** at camp. Track the stolen Whittling Chip from Lantern Clearing through six castle wings and the winter festivals. Follow the river to the lantern relay and finish at Cedar Meeting Hall. The arrows around the chapter heading change chapters. Tap a numbered stop to see its map and encounter. Gold marks your selection. A triangle above a stop marks a boss or the clock challenge.
 
 | Stages | Journey | Milestones |
 |---|---|---|
@@ -13,13 +13,15 @@ After the opening film, tap **Main campaign** at camp. Start in Lantern Clearing
 | 20–29 | The missing page, Fire below | Find the Scribe, read the Atlas and silence the forge |
 | 30–39 | The false sky, An empty crown | Climb the observatory and reclaim the throne |
 | 40–49 | Tracks in the snow, Under eight lights | Follow the purple cloak out of the castle |
-| 50–54 | The last toll | Light the six seals and face Vesper at the Grand Winter Fair |
+| 50–54 | The midnight auction | Light the six seals and face Vesper at the Grand Winter Fair |
+| 55–59 | The river runs backwards | Follow the five river crews to the Keeper of the Weir |
+| 60–64 | The lantern relay | Carry the lantern to Arlen Cedar at Cedar Meeting Hall |
 
-The story is open immediately. The end of each stage saves coins, purchased equipment and the furthest stage cleared. Resume or replay with scaled vitality, power and shields. Keep playing continuously to retain your chosen upgrades. The thirty castle stages earn the same equipment as the standalone Keep route, with independent checkpoints. Each story duel takes place where you found its boss.
+All 64 stages are open immediately. You can skip ahead without losing credit. The game remembers out-of-order wins and moves the checkpoint forward when you fill the gap. A restart scales vitality, power and shields. A continuous run retains your chosen upgrades. The thirty castle stages earn the same equipment as the standalone Keep route, with independent checkpoints.
 
 ### Boss specials
 
-All 29 combat bosses open with their own animated special. A brief title, a moving crest and the boss’s pose signal the attack. Bosses cycle through two normal attacks between specials, then one in the last third of their health. They recover more quickly as their health drops. The Fallen Cherub is a timed encounter with a moving sweep of halos after seal three.
+All 39 combat bosses open with their own animated special. A brief title, a moving crest and the boss’s pose signal the attack. Bosses cycle through two normal attacks between specials, then one in the last third of their health. They recover more quickly as their health drops. The Fallen Cherub is a timed encounter with a moving sweep of halos after seal three.
 
 | Boss | Special | What changes in the arena |
 |---|---|---|
@@ -40,7 +42,7 @@ All 29 combat bosses open with their own animated special. A brief title, a movi
 | Grand Menorah Keeper | Procession of Light | Eight lamps ignite in sequence |
 | Dreidel King | Royal Spin | A double turn sends waves that rebound |
 | Ashen Lampmaster | Black Wick | Embers light up in the dark |
-| Dreidel Masquerader | Mirror Waltz | Twin dancers cast alternating volleys |
+| Abraham & Moses Dreidel | Gilded Orbit | The spinning portraits send alternating volleys from opposite sides |
 | Master of Midnight | Minute Hand | Impacts follow the sweep of a clock |
 | Lady Firefall | Meteor Shower | A dive scatters five offset impacts |
 | The Last Toast | Overflow | A double appears among foam pools |
@@ -51,28 +53,38 @@ All 29 combat bosses open with their own animated special. A brief title, a movi
 | The Eclipse Architect | Totality | An eclipse covers the centre of the room |
 | The Hollow Crown | Crown of Echoes | A mirrored charge leaves three danger zones |
 | Silas Quill | Redaction | Ink spreads from the centre in alternating strokes |
-| Vesper, the Bell Thief | Peal of Ruin | Three pairs of bell strikes close toward the centre |
+| Vesper, the Forest Thief | Closing Canopy | Three pairs of roots close toward the centre |
+| Piper of the Pines | Firefly Canon | Lamp strikes alternate across the arena |
+| Captain Switchback | Semaphore Storm | A decoy crosses a line of signal strikes |
+| Alder Reed | Copper Whirlpool | Ripples spread from the knight’s position |
+| Marin Breakwater | Breaker Line | Foam strikes trace the charge in reverse |
+| Keeper of the Weir | Open the Floodgates | One dry lane remains between the waves |
+| Toby Firefly | Firefly Chase | Lamps retrace the crossing |
+| Ellis Swiftwater | Split Wake | A low volley leaves foam at the starting point |
+| Mara Summer | Three Sisters | Three blooms spread roots into adjacent lanes |
+| Jesse North | Star Trail | Staggered strikes follow a decoy |
+| Arlen Cedar | Pass the Flame | Break the ward and dodge five travelling lamp strikes |
 
 ## Begin Watch
 
-**Begin watch** launches an unlimited run with all 54 maps and all 171 encounter profiles. The default run opens in Lantern Clearing. After The Hollow Crown on round 54, the armory leads straight to round 55 in Lantern Clearing. Your score, upgrades and difficulty continue, and the patrols change on later visits.
+**Begin watch** launches an unlimited run through all 64 maps and 251 encounter profiles. The default run opens in Lantern Clearing. After round 64 at Cedar Meeting Hall, the armory leads to round 65 in Lantern Clearing. Your score, upgrades and difficulty continue, and the patrols change on later visits.
 
-To choose any starting arena, open **Main campaign → Endless watch**, use the arrows below the preview, then tap **Begin watch**. The left arrow on the first map goes straight to The Slayer’s Throne. Starting on another map still starts at round 1. You can also open the picker from **Pause → Campaigns**. Starting a new run replaces the current attempt.
+To choose any starting arena, open **Main campaign → Endless watch**, use the arrows below the preview, then tap **Begin watch**. The left arrow on the first map goes straight to Cedar Meeting Hall. Starting on another map still starts at round 1. You can also open the picker from **Pause → Campaigns**. Starting a new run replaces the current attempt.
 
-All Keep maps and opponents are available immediately in the endless rotation. The separate Keep campaign still opens after 35 consecutive watch clears. Its checkpoints and twelve equipment rewards remain tied to campaign progress.
+The Keep is open from the start. Its checkpoints and twelve equipment rewards remain tied to campaign progress.
 
 ## Campaign selector
 
-Use **Main campaign** at Android camp or **Pause → Campaigns** in a run. Choose a route, preview its scenery with the arrows and tap the round strip to cycle unlocked seasonal rounds. Starting a campaign replaces the current attempt. Coins, equipment and cleared rounds persist. **Field guide** opens the same illustrated catalog as the pause journal.
+Use **Main campaign** at Android camp or **Pause → Campaigns** in a run. Choose a route, preview its scenery with the arrows and tap the round strip to cycle seasonal rounds. Starting a campaign replaces the current attempt. Coins, equipment and cleared rounds persist. **Field guide** opens the same illustrated catalog as the pause journal.
 
 | Route | Rounds | How it plays |
 |---|---:|---|
-| Main campaign | 54 | The Stolen Bell through all 54 locations in story order |
-| Endless watch | Unlimited | Nine original arenas, 15 holiday maps and all 30 Keep stages |
+| Main campaign | 64 | The Stolen Forest through all 64 locations in story order |
+| Endless watch | Unlimited | Nine original arenas, 15 holiday maps, 30 Keep stages, five river maps and five relay maps |
 | Christmas, Hanukkah, New Year | 30 each | Four maps, ten patrols and four boss encounters per season. Bosses arrive on rounds 6, 12, 21 and 30. |
 | Holiday Mix | 30 | Rotation through all fifteen event maps, including Three Festivals Lodge, Aurora Trail and Grand Winter Fair |
-| Slayer’s Keep | 30 | Clear 35 rounds in an endless run to open six wings. Each wing ends with a boss. |
-| Blackthorn patrol | 30 | Twenty-one regulars, fifteen ranged variants and three boss fights |
+| Slayer’s Keep | 30 | Six wings with a boss at the end of each |
+| Blackthorn patrol | 30 | Patrols and ranged units, three command encounters and ten river and relay bosses |
 
 The new chapters save each clear. Retry a round with scaled starting stats or play continuously to retain the upgrades chosen during the run. To replay cleared Keep stages, select the wing stage with the arrows. At the New Year finale, run through six clock seals before time expires. Jump or dash out of marked lanes. Feathers add time. The Fallen Cherub leaves unharmed and completion pays 100 coins.
 
@@ -103,11 +115,15 @@ Starting on round 5, some regular opponents gain extra vitality and an equipment
 
 The Briar Chainsaw costs 15,750 coins on armory page three. The twelve Keep items unlock free after stages 2, 5, 7, 10, 12, 15, 17, 20, 22, 25, 27 and 30, in page order. Try locked items on the brass gong. The mower still costs 7,500 coins and its attack interval is now 0.15 seconds.
 
-**Pause → FX** cycles Full, Off and Low. Full gives all 170 combat profiles the same eight-layer breakup system. The former automata and spirits are now living performers and guards wearing themed costumes. Low keeps a tumble and loose accessories. Motion Low reduces ambient movement, flashes and recoil. The adult collector artwork remains limited to the armory and separate command posts.
+**Pause → FX** cycles Full, Off and Low. Full and Low both show all eight layers for adult enemies. Low uses fewer particles and omits secondary trails. Scouts remain intact when they land. The Dreidel spins and tips onto its side. Off shows a stationary pose without impact effects. The clock challenge uses no combat effects. **Motion Low** skips tumbling and reduces movement and flashes.
+
+Clearing a Keep stage awards its item immediately, including the corresponding stage in the main campaign. A checkpoint advances when every preceding stage is complete. An older save with a recorded out-of-order win receives any missing item on load.
+
+Saves include a sequence number and checksum. At startup, the game compares the primary file with any interrupted write and uses the newest complete copy. A failed rename is retried before the temporary file can be reused. If two unnumbered saves differ, the game keeps the other copy in `watch.cfg.legacy`. It prefers a temporary file with an equal or newer timestamp only when the file matches the legacy writer's format and includes all the primary save's fields.
 
 ### Scope and testing notes
 
-The artwork uses shared rigs, hand-authored motifs and 20 cells per new profile in eleven sprite sheets. The new maps use grouped painted backgrounds, animated overlays and static one-way ledges over the original continuous ground. Ramps, branching paths, conveyors and moving platforms from the sketches are scenic or simplified. Pitched chimes accompany expansion maps. Some attack names share underlying movement and projectile routines. Checkpoints start at the beginning of a stage. No new Android permissions are required.
+The artwork uses shared rigs, hand-authored motifs and 20 cells per new profile in seventeen sprite sheets. The new maps use grouped painted backgrounds, animated overlays and static one-way ledges over the original continuous ground. Ramps, branching paths, conveyors and moving platforms from the sketches are scenic or simplified. Pitched chimes accompany expansion maps. Some attack names share underlying movement and projectile routines. Checkpoints start at the beginning of a stage. No new Android permissions are required.
 
 ## Original captain rotation
 
@@ -128,9 +144,9 @@ Ten bosses challenge the knight in turn. Each gets a short animated entrance, a 
 
 ## Endless rounds
 
-The rotation visits every arena once in 54 rounds. The first three rounds keep the original tutorial. Three Festivals Lodge follows at round 4 with mixed holiday and Blackthorn patrols. Round 5 brings the Frostfall muster, including both adult guards and the two Eagle flag bearers. Original captains appear every third round through round 30 of each rotation. The separate command posts remain on rounds 3, 12 and 21. At most six opponents are active at once.
+The rotation visits every arena once in 64 rounds. The first three rounds keep the original tutorial. Three Festivals Lodge follows at round 4 with mixed holiday and Blackthorn patrols. Round 5 brings the Frostfall muster, including both adult guards and the two Eagle flag bearers. Original captains appear every third round through round 30 of each rotation. The separate command posts remain on rounds 3, 12 and 21. At most six opponents are active at once.
 
-The rotation guarantees all 141 regular patrol profiles, 29 combat bosses and the Fallen Cherub clock challenge. These are the additional encounters for the default starting map. A different starting map shifts the order, and the pause screen shows which map comes next.
+The rotation guarantees all 211 regular patrol profiles, 39 combat bosses and the Fallen Cherub clock challenge. These are the additional encounters for the default starting map. A different starting map shifts the order, and the pause screen shows which map comes next.
 
 | Round | Encounter | Round | Encounter |
 |---:|---|---:|---|
@@ -140,20 +156,25 @@ The rotation guarantees all 141 regular patrol profiles, 29 combat bosses and th
 | 17 | Master of Midnight | 39 | The Last Toast |
 | 20 | The Banquet Sovereign | 41 | Santa Claus |
 | 23 | Father Frostbite | 45 | The Eclipse Architect |
-| 26 | Dreidel King | 47 | Dreidel Masquerader |
+| 26 | Dreidel King | 47 | Abraham & Moses Dreidel |
 | 28 | The Living Atlas | 50 | The Fallen Cherub |
 | 31 | Lady Firefall | 54 | The Hollow Crown |
-| 40 | Silas Quill | 52 | Vesper, the Bell Thief |
+| 40 | Silas Quill | 52 | Vesper, the Forest Thief |
+| 55 | Piper of the Pines | 60 | Toby Firefly |
+| 56 | Captain Switchback | 61 | Ellis Swiftwater |
+| 57 | Alder Reed | 62 | Mara Summer |
+| 58 | Marin Breakwater | 63 | Jesse North |
+| 59 | Keeper of the Weir | 64 | Arlen Cedar |
 
 ### Difficulty
 
 The first round retains the original timing. Patrol movement increases by two percentage points per round through round 31. The increase then tapers toward a ceiling of 85% above the starting speed. The HUD reports the current pace, and the supply chest shows the next map and pace. Attack warnings and recovery get slightly shorter, flares travel faster and patrols arrive closer together. Individual rounds still vary with the roster, upgrades and captain encounters. A new run resets the pace.
 
-From round 10, regular enemies briefly resist further knockback and stuns after an interrupt. Their hits gain one damage at rounds 25, 50 and 75. Round 101 starts at 73 HP for a basic runner and 526 HP for a standard boss. The hardest complete finisher in the 33-item close-range test deals 51 damage, counting overlapping projectiles. These numbers refer to ordinary wave enemies. Summoned helpers have their own health.
+From round 10, regular enemies briefly resist further knockback and stuns after an interrupt. Their hits gain one damage at rounds 25, 50 and 75. Round 101 starts at 73 HP for a basic runner and 526 HP for a standard boss. The hardest complete finisher in the 49-item close-range test deals 51 damage, counting overlapping projectiles. These numbers refer to ordinary wave enemies. Summoned helpers have their own health.
 
 ### Patrol field guide
 
-Open **Pause → Patrol field guide** or **Campaigns → Field guide**. The eight tabs include the knight, all 171 encounter profiles, 33 player items and eleven enemy exclusives. Boss cards show their special and story stage or their first watch round and duel room. Armory cards use your current damage and attack speed. The guide includes locked items. Tap the tabs or press Q/E or the shoulder buttons to switch groups. Previous, Next and the D-pad turn pages.
+Open **Pause → Patrol field guide** or **Campaigns → Field guide**. The ten tabs include the knight, 251 encounter profiles, 37 player items and eleven enemy exclusives. Tap a character to inspect both poses and change direction. Boss cards show the special and the story stage or the first watch round and duel room.
 
 | Role | Patrol | Coins |
 |---|---|---:|
@@ -161,17 +182,23 @@ Open **Pause → Patrol field guide** or **Campaigns → Field guide**. The eigh
 | Quartermaster | Bear Cub, Camp Warden, River Scout, Second Class, Life Scout | 30–100 |
 | Signal Scout | Webelos Cub, Night Lookout, First Class, Beekeeper | 30–100 |
 | Flag bearer | Red Ridge or Blue Peak in the muster | 100 |
-| Boss | All 29 combat bosses | 100 |
+| Boss | All 39 combat bosses | 100 |
 
 Patrols enter in pairs from opposite sides. The winged cap marks a sprinting Trail Courier. The Alpine Scout vaults higher than a Star Scout. The River Scout charges from farther away than other quartermasters. Duck under the Night Lookout’s fast flare and hold the crouch for both of the Beekeeper’s flares.
 
 ### What stays on the battlefield
 
-Low hits, sweeps, rising strikes, slams and bursts have different impact animations. Each scout has eight independently moving layers. Drops follow the moving pieces, which kick up a second splash and leave streaks in the direction of travel. The scene keeps the settled pieces and blood marks when you leave for the armory and when you revisit that map in the same run. Starting a new run or leaving the game resets the arena surfaces.
+Low hits, sweeps, rising strikes, slams and bursts have different impact animations. A final hit before a boss or command post gets the same time to land as the final hit of a round. The game keeps up to 16 intact poses in the current encounter. A new landing can replace an older pose in the same spot. Changing FX clears existing effects and poses.
 
 The original campaign draws settled artwork to a 960 × 112 strip for each visited arena. Later visits add to the same strip. The nine patrol arenas keep their strips. Command posts and castle duels use a separate temporary surface. Expansion stages clear their marks at the next stage. The game releases motion data once everything lands.
 
-Full FX combines skids, split sprays and high rebounds with animated entrails, exposed ribs and bone tips. Landing variants can leave two small brown drops, yellow streaks, both, or just blood. Busy fights reduce secondary particles while retaining all eight layers. A group reward updates the wallet immediately and writes to storage within about 0.22 seconds of active play. Pausing, switching equipment, finishing a round and leaving camp flush pending changes. Force-killing the app before a flush can lose that last fraction of a second.
+For adult enemies, Full FX combines skids, split sprays and high rebounds with animated entrails, exposed ribs and bone tips. Landing variants can leave two small brown drops, yellow streaks, both, or just blood. In busy fights, new impacts replace older particles and small marks. Starting a new run resets the arena surfaces.
+
+Version 2.1.5 gives the armory finishers their own adult defeats. The greatsword beheads with a pulsing neck fountain, the flail and cudgel crush with bone shards and an occasional green spew, the halberd tears long arcs and spills entrails, the frost scythe shatters frozen remains into ice, the lance and crossbow leave a narrow exit spray, the cannon chars and smokes, and the thunder hammer holds its target for one cartoon X-ray pulse before the charred pieces fly. Severed joints show cut bone at Full FX. The 27 adult bosses finish with one of four sequences: a geyser, a cleave into two halves, a delayed implosion or a headless body that stands, then topples. A boss finale adds one soft flash and a short slow-motion beat for the remains only; the fight clock never slows. Low FX keeps the motion with fewer particles and no flash or fountain. Reduced motion drops the hold, flash, slow motion and fountains. Scouts keep their intact falls unchanged.
+
+The Dreidel keeps its intact fall and now explodes around it: one flash, gold and blue shock rings, sparks, smoke and spinning gelt. FX Low shows a small burst, reduced motion a still glow, and FX Off nothing.
+
+A group reward updates the wallet immediately and writes to storage within about 0.22 seconds of active play. Pausing, switching equipment, finishing a round and leaving camp flush pending changes. Force-killing the app before a flush can lose that last fraction of a second.
 
 ## Play on Android
 
@@ -222,6 +249,36 @@ After clearing a round, select an item to inspect its damage, reach, attack inte
 | 2 | Void Hook | 8,500 | Pulls nearby enemies closer |
 | 2 | Iron Parasol | 15,400 | Clears waves and flares during a swing |
 
+Version 2.1.5 adds two pages. Pages five and six hold twelve new weapons and the outfitter. Each weapon has its own art, swing, sound, statistics and finisher. Weapons and pieces unlock at the round shown. The best round across all routes counts. The Field Guide armory tab shows each item's lore, price and unlock. Existing purchases, unlocks and the equipped item carry over unchanged.
+
+| Page | Item | Coins | Round | Effect |
+|---|---|---:|---:|---|
+| 5 | Gravedigger's Spade | 6,400 | 2 | Finishers launch foes · +2 damage against airborne foes |
+| 5 | Chain Whip | 7,800 | 4 | Longest melee reach · tip cracks deal double damage and stun |
+| 5 | Spiked Flail | 9,200 | 8 | +1 damage per hit in a chain · ignores poise |
+| 6 | Spiked Bulwark | 10,400 | 10 | Swings reflect enemy shots back as bolts |
+| 6 | Ogre's Cudgel | 11,800 | 12 | Finishers hurl the foe into the rest of the patrol |
+| 5 | Repeating Crossbow | 12,600 | 14 | Two-bolt bursts, four bolts on the third shot |
+| 5 | Serrated Halberd | 13,900 | 18 | Saw teeth rend for damage over time |
+| 5 | Frostbound Scythe | 15,600 | 24 | Finishers freeze · frozen foes shatter for +6 |
+| 5 | Executioner's Greatsword | 16,800 | 20 | Finishers execute weakened non-boss foes |
+| 5 | Thunder Hammer | 18,400 | 30 | Finishers chain lightning to three nearby foes |
+| 5 | Dragonfire Cannon | 19,800 | 36 | Lobbed blast leaves burning ground |
+| 5 | Black Knight's Lance | 21,400 | 40 | Finishers become a jousting charge |
+
+| Page | Outfitter piece | Coins | Round | Permanent effect |
+|---|---|---:|---:|---|
+| 6 | Boiled Leather (armor) | 2,400 | – | +1 maximum vitality |
+| 6 | Kite Shield | 5,600 | 6 | +1 blocked hit each round |
+| 6 | Blackened Mail (armor) | 6,800 | 10 | +2 maximum vitality |
+| 6 | Gilded Spurs (upgrade) | 7,600 | 8 | Dash recovers 20% faster |
+| 6 | Dwarven Whetstone (upgrade) | 9,400 | 16 | +1 damage with every weapon |
+| 6 | Tower Shield | 12,200 | 22 | +1 blocked hit each round |
+| 6 | Phoenix Feather (rare) | 26,000 | 45 | One revival every run |
+| 6 | Executioner's Hood (rare) | 30,000 | 50 | +20% coin bounties |
+
+Outfitter pieces apply once at the start of every run and respect the chest caps: vitality 21, power 8, three blocked hits and two revivals. Saves store them under a new `shop/outfit` key, so a 2.1.4 save loads with an empty outfit.
+
 ## Supply chest
 
 Every clear still opens the armory. Chests appear on rounds 1–6, then every second round through 18, then on 20, 23, 26, 29, 32, 35 and 38. From 40 onward they appear every five rounds. Each finite route ends at its final armory. Rounds without a chest skip the free heal and upgrade.
@@ -249,7 +306,7 @@ Use Godot **4.7.2 stable**, JDK 17, Android SDK Platform 36, Android SDK Build T
 
 For a release artifact, run `./tools/build.sh release` and sign the unsigned APK with your own Android signing key. Android requires the same certificate for an in-place update. Keep your signing key private. A locally signed development build may require uninstalling a differently signed copy first, which clears its scores.
 
-Version 2.0.0 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
+Version 2.1.5 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
 
 The native launcher plays the bundled MP4. It stores only the selected graphics preference and starts a private Godot activity in a separate process. The Godot project contains the combat simulation, touch input, presentation, original sprite atlas and sounds. Open `game/project.godot` in Godot to edit or play the arena directly. The Android opener and graphics picker are native Android screens.
 
@@ -263,6 +320,15 @@ godot --headless --path game --script ../tests/havoc.gd
 godot --headless --path game --script ../tests/endless.gd
 godot --headless --path game --script ../tests/balance.gd
 godot --headless --path game --script ../tests/story.gd
+godot --headless --path game --script ../tests/assets.gd
+godot --headless --path game --script ../tests/recovery.gd
+godot --headless --path game --script ../tests/defeat.gd
+godot --headless --path game --script ../tests/arsenal.gd
+godot --path game --rendering-method mobile --script ../tests/defeat.gd
+godot --path game --rendering-method gl_compatibility --script ../tests/defeat.gd
+godot --path game --rendering-method mobile --script ../tests/journal_render.gd
+godot --path game --rendering-method gl_compatibility --script ../tests/journal_render.gd
+python3 tests/opening.py
 godot --headless --path game --script ../tests/group_benchmark.gd
 godot --path game --rendering-method mobile --script ../tests/story_render.gd
 godot --path game --rendering-method gl_compatibility --script ../tests/story_render.gd
@@ -276,32 +342,26 @@ godot --path game --rendering-method gl_compatibility --script ../tests/presenta
 
 The combat suite plays the first three rounds with normal inputs. It checks the catalog, paired unlock migration, independent purchases, the first 200 rounds of pacing, all 71 possible coin values, single payouts, two full boss rotations, the 17-member muster, command-post transitions, claw extension and orb impacts, buff caps, rank rotation, mid-swing swaps, crouching, a 23-enemy debris stress test, 160 simulated round transitions and wave generation at round one million. The presentation suite checks simultaneous touch input, pause, the music loop, separate mute settings, stacked pickups, both guide entry points, boss entrances and skipping, all four shop pages, the practice gong, arena forms, save and retry, and the supply chest. It compares rendered pixels before and after a second visit and checks two full rotations of the nine arenas. Pass `-- --screens=/absolute/output/directory` after the presentation script to save screenshots in an existing directory. The OpenGL test uses the host's configured driver. Check the adapter string to identify ANGLE.
 
-The endless suite advances continuously through three complete rotations and two more from a different starting map. It accelerates spawns and finishes combat with scripted damage, then uses movement to solve the clock challenge. It checks all 54 starting positions and crossings of round one million. The rendering test cycles the preview picker, opens every encounter and goes from round 54 to 55 through the armory. It checks direct transitions on ordinary rounds and chest selection when due.
+The endless suite advances continuously through three complete rotations and two more from a different starting map. It accelerates spawns and finishes combat with scripted damage, then uses movement to solve the clock challenge. It checks all 64 starting positions and crossings of round one million. The rendering test cycles the preview picker, opens every encounter and goes from round 64 to 65 through the armory. It checks direct transitions on ordinary rounds and chest selection when due.
 
 The balance suite checks 500 rounds of supply choices, every weapon against a round 101 enemy, recovery from stun, all castle duels, the Scribe, guide coverage and group reactions. The group benchmark reports medians across 17 scripted six-enemy bursts. It times event dispatch and 90 effects updates separately. GPU rendering, deferred saves and phone frame times are outside those measurements.
 
-The story suite checks all 54 stage transitions, the chapter text, all 29 specials in all three phases, 15 ranged patterns and all 170 combat profiles at Full FX. The rendering suite covers locked previews, campaign entry, the field guide, every arrival and duel, the six-seal interlude, the ending and a simultaneous group reaction.
+The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits, 64 distinct maps, 1,032 adult defeat layers and nine detail sprites. The journal rendering suite measures labels and opens every portrait in both poses. Defeat tests cover 129 adults and 120 Scouts at all three FX settings, the Dreidel and its explosion, the timed challenge, reduced motion, screen edges, group hits, room transitions and a seven-atlas cache. They also cover all seven armory finishers, the four finales on all 27 adult bosses and a saturated scene of 16 finishers and four boss finales. With a display, the defeat test renders all 250 combat profiles in groups of six at FX Low and Full. It saves live, impact, motion and settled frames with `--screens`. Pixel checks compare each frame with the empty arena, so a missing sprite, a body that disappears or one left standing fails the run. The arsenal suite checks each new weapon's signature, the outfitter pieces, unlock ranks and the catalog. The save tests cover short writes, read-back mismatches, failed renames, stale copies, legacy settings and out-of-order progress.
 
-The Havoc suite accelerates encounters to check all six chapter routes, map and gear eligibility, unlocks, saves and timed objectives. The winter rendering suite uses staged rounds and exercises both directions of the new items. These fixtures use scripted encounters. Release 2.0.0 was checked with desktop Vulkan (llvmpipe) and OpenGL ES through ANGLE (SwiftShader). Physical device performance, haptic feedback, Android suspend and process-death behavior remain unverified.
+The Havoc suite checks all six side routes, map and gear eligibility, unlocks, saves and timed objectives. The rendering tests use scripted encounters. Desktop checks use Vulkan and OpenGL ES through ANGLE on Mesa llvmpipe. Device performance, suspend behavior and haptics need physical Android testing.
 
 ## Art and audio
 
-All runtime assets are checked in. To regenerate the artwork and effects, install Python with NumPy, SciPy and Pillow, librsvg, Cairo, DejaVu fonts, and FFmpeg with rubberband, libx264 and AAC. Run these from the project root on Linux.
+The checked-in runtime artwork is the source for the high-resolution atlases. The 2.1.1 runtime was recovered from the signed distribution. Its original development-only art generators were unavailable. The older sprite tools now write to `build/legacy-preview` so running them cannot overwrite the newer characters. Edit `tools/havoc/forest.json` for the added profiles, levels and equipment. The generator assigns each ID to its release slot before applying stats or selecting artwork. When adding content, append new IDs to the matching release list in `tools/havoc/catalog.py` and update the corresponding artwork and counts. The catalog test rebuilds in a temporary directory with reordered inputs and compares every row to the checked-in game data.
+
+The opening uses Python, NumPy, SciPy, Pillow, librsvg, Cairo, DejaVu fonts and FFmpeg with libx264. The commands below rebuild the data and the campfire movie while preserving its AAC track. The test decodes the movie, checks presentation timestamps, compares the cover and selected frames, then checks the fire ring against all eight silhouettes in all 351 camp frames.
 
 ```sh
-python tools/havoc/catalog.py
-python tools/havoc/sprites.py
-python tools/havoc/sigils.py
-python tools/havoc/landscapes.py
-python tools/havoc/gear.py
-python tools/illustrate.py
-python tools/frontiers.py
-python tools/sound.py
-python tools/music.py
-python tools/encore.py
-python tools/opening/gear.py
-mkdir -p /tmp/slayer-film
-python tools/opening/film.py /tmp/slayer-film
+python3 tools/havoc/catalog.py
+python3 tests/test_catalog.py
+film_dir="$(mktemp -d)"
+python3 tools/opening/film.py "$film_dir" --film-only --audio android/app/src/main/res/raw/scout_opening.mp4
+python3 tests/opening.py
 ```
 
 To render a standalone track with a closing chord, pass an MP3 path to the music script, for example `python tools/music.py /tmp/Blackthorn-March.mp3`. The game uses the looping Ogg Vorbis export in `game/audio`.

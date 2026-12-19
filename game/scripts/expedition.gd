@@ -5,7 +5,8 @@ const Endless=preload("res://scripts/endless.gd")
 const Story=preload("res://scripts/story.gd")
 const ROUTES=["Endless watch","Christmas","Hanukkah","New Year","Holiday Mix","Slayer’s Keep","Blackthorn patrol","Main campaign"]
 const MILESTONES=[6,12,21,30]
-const KEEP_AT=35
+const RIVER_ROUNDS=[4,10,16,22,28]
+const RELAY_ROUNDS=[6,12,18,24,27]
 const CHERUB=66
 const FIRST=Endless.FIRST_HOLIDAY
 const KEEP=Endless.FIRST_KEEP
@@ -39,6 +40,9 @@ static func material(id:int) -> String:
     if id<FIRST: return "adult" if id in [15,16,17,18,19] else "scout"
     return entry(id).material
 
+static func intact(id: int) -> bool:
+    return valid(id) and material(id) in ["relic","scout"]
+
 static func ranged(id:int) -> bool:
     return id>=Endless.FIRST_RANGER and id<Endless.VESPER
 
@@ -46,6 +50,11 @@ static func length(r:int) -> int:
     return Story.COUNT if r==Story.ROUTE else 30
 
 static func size(id:int) -> float:
+    if id==52: return 1.68
+    if id>=Endless.CHIEFS: return[1.18,1.34,1.49,1.35,1.54][id-Endless.CHIEFS]
+    if id>=Endless.FESTIVE: return 0.84 if id%2==0 else 1.01
+    if id>=Endless.CREWS and id<Endless.MASTERS:
+        return[0.84,1.01,1.0,1.24,1.04][(id-Endless.CREWS)/6]
     if ranged(id): return [.84,1.0,1.15][(id-Endless.FIRST_RANGER)/5]
     if id in range(133,137): return .83
     if entry(id).kind==3: return 1.45
@@ -59,6 +68,8 @@ static func maps(r:int) -> Array:
     return []
 
 static func location(r:int,number:int,start:int) -> int:
+    if r==6 and number in RELAY_ROUNDS: return Endless.RELAY+RELAY_ROUNDS.find(number)
+    if r==6 and number in RIVER_ROUNDS: return Endless.RIVER+RIVER_ROUNDS.find(number)
     if r==Story.ROUTE: return Story.map_index(number)
     if r==0: return Endless.expansion(Endless.position(number,start))
     var list:=maps(r)
@@ -87,6 +98,8 @@ func reset(m) -> void:
     raid_done=false
     var n:int=m.stage
     map_index=location(route,n,offset)
+    # River and relay rounds use expansion maps, so their marks must not land on a classic arena strip.
+    if route==6 and map_index>=0: m.arena=Endless.CLASSIC_COUNT+map_index
     arrival=3.2 if route==5 and n%5==0 else 0.0
     if route==Story.ROUTE:
         arrival=4.4 if n in Story.STARTS else 3.4
@@ -110,6 +123,15 @@ func reset(m) -> void:
         lineup.append(Endless.FIRST_OFFICER+n%(Endless.SCRIBE-Endless.FIRST_OFFICER))
         lineup.insert(2,Endless.FIRST_RANGER+n%15)
         lineup.insert(7,Endless.FIRST_RANGER+(n+7)%15)
+        if n in RELAY_ROUNDS:
+            m.boss_profile=Endless.CHIEFS+RELAY_ROUNDS.find(n)
+            lineup=Endless.trail_crew(map_index)+lineup.slice(0,5)
+        elif n in RIVER_ROUNDS:
+            m.boss_profile=Endless.MASTERS+RIVER_ROUNDS.find(n)
+            lineup=Endless.crew(map_index)+lineup.slice(0,5)
+        else:
+            lineup.insert(1,Endless.CREWS+n)
+            lineup.insert(5,Endless.CREWS+(n+13)%30)
         if n in [9,19,29]: m.boss_profile=[20,21,Endless.SCRIBE][n/10]
     else:
         for i in count:
@@ -119,6 +141,16 @@ func reset(m) -> void:
         if slot>=0:
             var season:int=[0,1,2,2][slot] if route==4 else route-1
             m.boss_profile=FIRST+14*season+10+slot
+    if route in[1,2,3,4,5]:
+
+
+        var pair:=Endless.local_pair(map_index,0)
+        if route<=4:
+            var group: int=n%3 if route==4 else route-1
+            var variant: int=(n/3 if route==4 else n)%3
+            var lead:=Endless.FESTIVE+6*group+variant*2
+            pair=[lead,lead+1]
+        lineup=pair+lineup
     if m.boss_profile>=0: lineup.append(m.boss_profile)
     m.wave=[]
     for id in lineup:
@@ -126,6 +158,8 @@ func reset(m) -> void:
 
 func start_clock(m) -> void:
     clock=32
+    puzzle_x=480
+    seal=0
     seals=[160,776,305,850,110,565]
     m.x=480
     m.emit_cue("chime",480)
@@ -177,6 +211,7 @@ func tick(m,dt:float) -> void:
     slow=maxf(0,slow-dt)
     dark=maxf(0,dark-dt)
     clock_tick(m,dt)
+    if m.mode!=m.Mode.PLAY: return
     for z in zones:
         z.t-=dt
         if z.style=="star" and absf(z.x-m.x)<z.radius:
@@ -246,13 +281,72 @@ func release(m,e) -> void:
     match a.move:
         "pebble","bow","cross","sparkline","thunder":
             patrol_volley(m,e,a.move)
+        "tag":
+            if alternate:
+                mark(m.x,51,0.82,"lamp")
+                e.x=clampf(e.x-e.face*82,54,906)
+                wave(m,e,1+p,184)
+            else: volley(m,e,2+p,0.25)
+        "wake":
+            wave(m,e,1+p,204)
+            if alternate: mark(m.x+e.face*93,75,1.1,"foam")
+            else: e.x=clampf(e.x+e.face*134,42,918)
+        "sprout":
+            for j in 2+p:
+                var lane:=clampf(m.x,207,753)+(j*2-1-p)*61
+                mark(lane,48,0.8+0.21*j,"bloom")
+            if alternate: volley(m,e,1+p)
+        "north":
+            if alternate: wave(m,e,2+p,193)
+            else:
+                e.decoy=1.36
+                volley(m,e,2+p,0.23)
+                mark(960-e.x,68,1.21,"sky")
+        "relay":
+            match e.beat%3:
+                0:
+                    e.ward=1
+                    wave(m,e,1+p,205)
+                1:
+                    for i in 3+p: mark(90+i*186,51,1.24+0.17*i,"lamp")
+                2:
+                    volley(m,e,3+p,0.21)
+                    mark(m.x,68,1.16,"roots")
+        "piper":
+            if alternate: wave(m,e,1+p,204)
+            else: volley(m,e,3+p,0.26)
+            if p and not alternate: mark(m.x,56,1.1,"toll")
+        "beacon":
+            mark(m.x,62,0.89,"bolt")
+            e.x=clampf(960-e.x,90,870)
+            e.face=1 if m.x>e.x else -1
+            if alternate: wave(m,e,1+p,194)
+            else: volley(m,e,2+p,0.21)
+        "eddy":
+            for side in[-1,1]: mark(m.x+side*134,56,1.0,"tide")
+            if alternate: e.ward=1
+            wave(m,e,1+p,208)
+        "breaker":
+            if alternate:
+                e.x=clampf(m.x+e.face*109,60,900)
+                e.face=1 if m.x>e.x else -1
+                volley(m,e,2+p)
+            else:
+                mark(m.x,83,1.05,"foam")
+                wave(m,e,2,187+26*p)
+        "weir":
+            for j in 4+p:
+                var flank:=1 if alternate else -1
+                mark(480+flank*(j*142-342),54,0.68+j*0.29,"tide")
+            if alternate: volley(m,e,2+p,0.24)
+            elif p: wave(m,e,p,184)
         "vesper":
             m.emit_cue("chime",e.x)
             match e.beat%3:
                 0:
                     for i in 2+p:
                         var side:int=1 if i%2 else -1
-                        mark(m.x+side*((i+1)/2)*147,51,1.15+i*.18,"toll")
+                        mark(m.x+side*((i+1)/2)*147,51,1.15+i*0.18,"roots")
                 1: wave(m,e,1+p,186+p*24)
                 2: volley(m,e,3+p,.22)
         "ledger":
@@ -345,4 +439,3 @@ func release(m,e) -> void:
     e.state="recover"
     e.timer=(1.46-.09*p if e.kind==3 else .72+e.profile%5*.1)/(1+.31*m.tempo)
     m.emit_cue("pulse",e.x,43)
-

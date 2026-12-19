@@ -84,7 +84,7 @@ func challenge() -> void:
         if id==66:
             expect(not m.in_court,"clock puzzle retains its stage")
             continue
-        expect(m.in_court and m.trip.map_index>=15 and m.trip.ledges().is_empty(),"flat combat arena")
+        expect(m.in_court and ((m.trip.map_index>=15 and m.trip.ledges().is_empty()) or (id==52 and m.trip.map_index==5 and m.trip.ledges().size()==2)),"boss arena layout")
         courts[m.trip.map_index]=true
         m.end_intro()
         expect(m.enemies.front().profile==id and upcoming==m.stage_title(m.stage+1),"duel preserves rotation")
@@ -94,7 +94,7 @@ func challenge() -> void:
             expect(m.trip.zones.size()==3 and M.Trip.hint(s)=="DUCK","ink marks and next signal")
             m.release_attack(s)
             expect(m.shots.size()==2,"ledger volley")
-    expect(courts.size()==6,"six distinct boss arenas")
+    expect(courts.size()==17,"seventeen distinct boss arenas")
 
 func catalog() -> void:
     var book=Guide.new()
@@ -105,13 +105,29 @@ func catalog() -> void:
         else: arsenal.append_array(book.groups[tab])
     roster.sort()
     arsenal.sort()
-    expect(roster==range(-1,171),"the player and every profile exactly once")
-    expect(arsenal==range(44),"armory and enemy gear exactly once")
+    expect(roster==range(-1,251),"the player and every profile exactly once")
+    # Armory slots 0-48, outfitter pieces 200+, then the eleven enemy-only items.
+    var expected_gear:Array=range(M.Armory.ITEMS.size())
+    for i in M.Arsenal.OUTFIT.size(): expected_gear.append(M.Arsenal.OUTFIT_BASE+i)
+    expected_gear.append_array(range(M.Gear.FIRST,M.Gear.FIRST+M.Gear.TROPHIES.size()))
+    expected_gear.sort()
+    expect(arsenal==expected_gear,"armory and enemy gear exactly once")
+    expect(M.Armory.ITEMS.size()==49 and M.Gear.FIRST>=M.Armory.ITEMS.size(),"enemy gear IDs never overlap armory slots")
     for slot in [9,19,29]:
         var m=M.new()
         m.trip.route=6
         m.start_stage(slot)
         expect(m.boss_profile==[20,21,154][slot/10] and m.wave.back()==3,"Blackthorn boss")
+    # River and relay rounds draw expansion maps, so they must own an expansion floor strip
+    # instead of archiving marks onto the classic arena that shares stage%9.
+    for n in 30:
+        var m=M.new()
+        m.trip.route=6
+        m.start_stage(n)
+        if n in M.Trip.RIVER_ROUNDS or n in M.Trip.RELAY_ROUNDS:
+            expect(m.trip.map_index>=0 and m.arena==M.Endless.CLASSIC_COUNT+m.trip.map_index,"Blackthorn expansion floor %d"%n)
+        else:
+            expect(m.trip.map_index<0 and m.arena==n%9,"Blackthorn classic floor %d"%n)
     expect(M.Captains.CARDS[20][1]=="Senior Patrol Leader" and M.Captains.CARDS[21][1]=="Assistant Senior Patrol Leader","patrol ranks")
     expect(M.Trip.entry(151).role=="Assistant Patrol Leader" and M.Trip.entry(152).role=="Assistant Patrol Leader","two assistants")
 
@@ -119,7 +135,7 @@ func reactions() -> void:
     var rng=RandomNumberGenerator.new()
     rng.seed=190
     var fx=Fx.new()
-    for i in 6: fx.burst(305+60*i,149+i,1,1.0,1,"burst",0,rng,i)
+    for i in 6: fx.burst(305+60*i,67+i,1,1.0,1,"burst",0,rng,i)
     expect(fx.pieces.size()==48,"all eight layers per actor")
     var peak:int=fx.drops.size()
     for i in 210:
@@ -134,9 +150,9 @@ func reactions() -> void:
         fx.clear()
         fx.intensity=intensity
         for id in [15,66,67,37,52]: fx.burst(480,id,1,1.0,1,"burst",0,rng)
-        if intensity<2: fx.burst(480,149,1,1.0,1,"burst",0,rng)
+        if intensity<2: fx.burst(480,141,1,1.0,1,"burst",0,rng)
         for i in 180: fx.tick(DT)
-        expect(fx.splashes.filter(func(d): return d.tones==Fx.MUD).size()==(8 if intensity==2 else 0),"comic landing for Full only")
+        expect(fx.splashes.filter(func(d): return d.tones==Fx.MUD).size()==(6 if intensity==2 else 0),"comic landing for Full only")
 
 func _initialize() -> void:
     rewards()

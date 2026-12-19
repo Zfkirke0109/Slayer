@@ -40,23 +40,23 @@ func run() -> void:
     tap(game.CONTROLS.pause.get_center())
     tap(v.CHAPTER.get_center())
     check(game.m.mode==M.Mode.ROUTES and w.route==0,"pause opens watch selector")
-    for i in 54:
+    for i in 64:
         check(w.pick==i,"picker order")
-        await frame("picker%02d"%i if i in [0,5,49,53] else "")
+        await frame("picker%02d"%i if i in [0,5,49,53,63] else "")
         tap(v.NEXT.get_center())
     check(w.pick==0,"forward wrap")
     tap(v.PREV.get_center())
-    check(w.pick==53,"backward wrap")
+    check(w.pick==63,"backward wrap")
     tap(v.START.get_center())
-    check(game.m.trip.route==0 and game.m.boss_profile==132 and game.m.stage==0,"start The Slayer’s Throne without Keep access")
+    check(game.m.trip.route==0 and game.m.boss_profile==250 and game.m.stage==0,"start Cedar Meeting Hall without Keep access")
     check(game.inventory.keep_record==0 and game.inventory.endless_record==0,"no campaign credit for selecting an arena")
     game.m.mode=M.Mode.LOST
     tap(game.AGAIN.get_center())
-    check(game.m.trip.offset==53 and game.m.stage==0,"restart keeps selected opener")
+    check(game.m.trip.offset==63 and game.m.stage==0,"restart keeps selected opener")
     game.reset_watch()
     var m=game.m
     var screens:=0
-    for n in 55:
+    for n in 65:
         check(m.stage==n and m.mode==M.Mode.PLAY,"continuous supply transition")
         for frame_id in 42: game.sync_music(1.0/60)
         check(game.music.stream==game.SCORE[(n/2)%2] and game.music.stream.loop,"rotating patrol song")
@@ -69,7 +69,7 @@ func run() -> void:
             if m.intro_left>0: break
         for i in m.enemies.size():
             m.enemies[i].x=[125,298,743][i]
-        await frame("map%02d"%(n+1) if n in [3,5,6,10,28,48,49,53,54] else "")
+        await frame("map%02d"%(n+1) if n in [3,5,6,10,28,48,49,53,63,54] else "")
         check(m.stage_title(m.stage)==title,"stage title stable")
         if m.boss_profile>=0:
             m.enemies.clear()
@@ -82,7 +82,7 @@ func run() -> void:
                 check(game.music.stream==game.SCORE[2] and game.music.stream.loop,"boss score")
             m.intro_left=1.6
             game.consume_events()
-            await frame("intro%02d"%(n+1) if n in [5,6,8,10,17,39,49,53] else "")
+            await frame("intro%02d"%(n+1) if n in [5,6,8,10,17,39,49,53,63] else "")
             tap(Vector2(845,488))
             check(m.intro_left==0,"skip")
             m.invuln=0
@@ -108,11 +108,11 @@ func run() -> void:
         else:
             check(m.mode==M.Mode.PLAY,"skip directly to next round")
         check(preview==m.stage_title(m.stage),"next arena matches supply")
-    check(screens==30 and m.stage==55,"all intros and round 56")
+    check(screens==40 and m.stage==65,"all intros and round 66")
     tap(game.CONTROLS.pause.get_center())
     await frame("journal")
     DirAccess.remove_absolute(game.save_path)
-    print("Endless presentation: 54 previews, 55 rounds, ",screens," encounters, ",failures," failures")
+    print("Endless presentation: 64 previews, 65 rounds, ",screens," encounters, ",failures," failures")
     if failures==0:
         tap(game.CAMP.get_center())
         await create_timer(2.0).timeout

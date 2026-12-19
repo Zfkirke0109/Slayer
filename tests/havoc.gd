@@ -17,7 +17,7 @@ func _initialize() -> void:
             var key:String=item.get("id",item.get("key",""))
             ok(key!="" and not keys.has(key),"nonunique ID "+key)
             keys[key]=true
-    ok(D.ACTORS.size()==146 and D.LEVELS.size()==45 and D.ITEMS.size()==13,"counts")
+    ok(D.ACTORS.size()==226 and D.LEVELS.size()==55 and D.ITEMS.size()==17,"counts")
     for i in 3:
         var season:Array=D.ACTORS.slice(14*i,14*i+14)
         ok(season.filter(func(a):return a.kind==3).size()==4,"boss count")
@@ -26,7 +26,7 @@ func _initialize() -> void:
     var equipment:={}
     var bag=M.Armory.new()
     ok(not bag.purchase(21),"keep lock")
-    ok(not M.new().to_chapter(5,0),"entrance lock")
+    ok(M.new().to_chapter(5,0),"direct Keep access")
     bag.complete(0,35)
     for r in range(1,7):
         var m=M.new()
@@ -34,7 +34,7 @@ func _initialize() -> void:
         ok(m.to_chapter(r,0),"start chapter")
         for n in 30:
             if n>0: m.start_stage(n)
-            var expected:bool=n%5==4 if r==5 else (n%10==9 if r==6 else n+1 in T.MILESTONES)
+            var expected:bool=n%5==4 if r==5 else ((n%10==9 or n in T.RIVER_ROUNDS or n in T.RELAY_ROUNDS) if r==6 else n+1 in T.MILESTONES)
             ok((m.boss_profile>=0)==expected,"schedule %d/%d"%[r,n])
             if m.trip.map_index>=0:
                 stages[m.trip.map_index]=true
@@ -72,7 +72,7 @@ func _initialize() -> void:
                     seen[e.profile]=true
                     if e.gear>=0:
                         equipment[e.gear]=true
-                        ok(e.kind!=3 and e.gear not in [18,19] and e.gear<39,"legal gear")
+                        ok(e.kind!=3 and e.gear not in [18,19] and (e.gear<37 or (e.gear>=M.Gear.FIRST and e.gear<M.Gear.FIRST+M.Gear.TROPHIES.size())),"legal gear")
                     m.deal_hit(e,999)
                 m.step(1.0/60,0)
                 m.events.clear()
@@ -82,11 +82,11 @@ func _initialize() -> void:
             ok(bag.records[str(r)]==n+1,"clear save")
             if r==5:
                 for row in D.ITEMS.slice(1):
-                    ok(bag.owned.has(row.key)==(row.unlock<=n+1),"stage unlock")
-    for i in range(25,170): ok(seen.has(i),"unreachable actor "+str(i))
-    ok(stages.size()==45,"map rotation")
-    for i in range(33,39): ok(equipment.has(i),"missing exclusive "+str(i))
-    for id in range(25,171):
+                    ok(bag.owned.has(row.key)==(row.unlock>0 and row.unlock<=n+1),"stage unlock")
+    for i in range(25,170)+range(171,251): ok(seen.has(i),"unreachable actor "+str(i))
+    ok(stages.size()==55,"map rotation")
+    for i in range(M.Gear.FIRST,M.Gear.FIRST+6): ok(equipment.has(i),"missing exclusive "+str(i))
+    for id in range(25,251):
         if id==66: continue
         var m=M.new()
         m.start_stage(0)
@@ -118,7 +118,7 @@ func _initialize() -> void:
         ok(e.state=="tell" and M.Gear.label(id)!="" and M.Gear.cue(id)!="","equipment cue")
         m.advance_foe(e,1)
         ok(not e.gear_turn and (not m.shots.is_empty() or not m.trip.zones.is_empty()),"armed release")
-    for slot in range(20,33):
+    for slot in range(20,37):
         var m=M.new()
         m.bag=bag
         bag.coins=30000
@@ -133,7 +133,7 @@ func _initialize() -> void:
     bag.write_to(data)
     var restored=M.Armory.new()
     restored.restore(data)
-    ok(restored.records==bag.records and restored.keep_record==30 and restored.endless_record==35 and restored.equipped==32,"restore")
+    ok(restored.records==bag.records and restored.keep_record==30 and restored.endless_record==35 and restored.equipped==36,"restore")
     for intensity in 3:
         var fx=preload("res://scripts/knockout.gd").new()
         fx.intensity=intensity
@@ -142,10 +142,10 @@ func _initialize() -> void:
         ok(fx.pieces.is_empty() and fx.drops.is_empty(),"noncombat puzzle")
         for id in [52,38,15,17,18,19,37]:
             fx.burst(332,id,1,1,1,"burst",0,rng)
-        ok(fx.pieces.size()==[0,14,56][intensity],"living cast")
-        for id in [133,67,28]:
+        ok(fx.pieces.size()==[0,48,48][intensity],"living cast")
+        for id in [141,67,28]:
             fx.burst(400,id,1,1,1,"lift",0,rng)
-        ok(fx.pieces.size()==[0,20,80][intensity],"intensity")
+        ok(fx.pieces.size()==[0,72,72][intensity],"intensity")
         for t in 220: fx.tick(1.0/60)
         ok(fx.moving==0 and fx.drops.is_empty(),"no stale motion")
     print("Havoc: %d checks, %d failures, %d maps, %d enemy items."%[count,failures,stages.size(),equipment.size()])

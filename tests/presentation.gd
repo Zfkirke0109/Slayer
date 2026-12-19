@@ -28,7 +28,7 @@ func run_checks() -> void:
     if game.m.mode==Model.Mode.PAUSE:game.toggle_pause()
     check(game.music.playing and game.music.stream.loop and not game.music_muted,"looping music in battle")
     check(absf(game.music.stream.get_length()-64)<.05,"32 bars at 120 bpm")
-    check(game.PATROL.get_height()+game.COMMAND.get_height()==192*Model.RANK_NAMES.size(),"all animated ranks")
+    check(game.PATROL.get_height()+game.COMMAND.get_height()==256*Model.RANK_NAMES.size(),"all animated ranks")
     check(game.Knockout.PARTS.get_height()==160*Model.RANK_NAMES.size(),"all breakaway ranks")
     game.music.seek(63.92)
     tap(1,Vector2(153,475),true)
@@ -103,6 +103,13 @@ func run_checks() -> void:
             if slot in [0,1,9]: game.shop_key(KEY_T)
             await process_frame
             check(game.inventory.coins==11210,"previews never debit")
+        if game.page>=4:
+            await snap("armory-page%d"%(game.page+1))
+            # Every card name fits its card at the size it is drawn.
+            for item in game.Armory.PAGES[game.page]:
+                var label:String=game.shop_view.title_for(item)
+                var size:int=game.shop_view.fit(game,label,17,159)
+                check(game.headline.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x<=159,"card name fits: "+label)
         game.shop_key(KEY_E)
     tap(4,Vector2(414,139),true)
     check(game.selection==19 and game.page==1,"preview G'lorp")
@@ -157,7 +164,7 @@ func run_checks() -> void:
     game.m.combo_step=2
     game.m.chain_time=1
     game.knockout.clear() # Isolate arena retention from earlier nonlethal impacts.
-    var victim=game.m.spawn(0,-1,11)
+    var victim=game.m.spawn(0,-1,15)
     # The round 12 veteran takes a setup hit before the finishing swing.
     check(victim.hp==7,"round 12 cannot be one-shot with a claw")
     game.m.deal_hit(victim,game.m.power+game.inventory.item().bonus)
@@ -177,12 +184,14 @@ func run_checks() -> void:
     game.dust.clear()
     var fx=game.knockout
     for i in 4:
-        var rank:int=[10,12,13,14][i]
+        var rank:int=[16,17,18,19][i]
         fx.burst([128,275,535,827][i],rank,1,Model.SCALE[rank],(-1 if i%2==0 else 1),
             ["low","sweep","lift","slam"][i],0,game.rng)
-    for frame in 460: fx.tick(1.0/60)
-    check(fx.pieces.size()==40 and fx.moving==0 and fx.drops.is_empty(),"all eight layers settle per scout")
-    check(fx.splashes.size()>=140,"blood persists beyond five seconds")
+    for frame in 180: fx.tick(1.0/60)
+    var settled_marks:int=fx.splashes.size()
+    for frame in 320: fx.tick(1.0/60)
+    check(fx.pieces.size()==40 and fx.moving==0 and fx.drops.is_empty(),"all eight layers settle per adult")
+    check(settled_marks>0 and fx.splashes.size()==settled_marks,"all settled marks persist for five more seconds")
     game.m.x=410
     game.queue_redraw()
     await process_frame
@@ -194,14 +203,14 @@ func run_checks() -> void:
     await RenderingServer.frame_post_draw
     var original:Image=fx.floors[3].get_texture().get_image()
     check(original.get_used_rect().size.x>450,"persistent surface populated")
-    game.m.start_stage(Model.Endless.ORDER.find(3)+54)
+    game.m.start_stage(Model.Endless.ORDER.find(3)+64)
     game.m.stage_time=6
     game.m.invuln=0
     game.m.spawn_in=100
     game.queue_redraw()
     await process_frame
     await snap("return")
-    fx.burst(852,7,-1,Model.SCALE[7],1,"sweep",0,game.rng)
+    fx.burst(852,15,-1,Model.SCALE[15],1,"sweep",0,game.rng)
     fx.archive(game,3)
     await RenderingServer.frame_post_draw
     await RenderingServer.frame_post_draw
@@ -223,7 +232,7 @@ func run_checks() -> void:
         await snap("map%d"%arena)
     for visit in range(18):
         var arena:int=visit%9
-        var profile:int=visit%Model.RANK_NAMES.size()
+        var profile:int=15+visit%5
         fx.burst(480,profile,1,Model.SCALE[profile],1,"burst",0,game.rng)
         fx.archive(game,arena)
         await RenderingServer.frame_post_draw
@@ -272,7 +281,7 @@ func run_checks() -> void:
     game.m.events.clear()
     var balance:int=game.inventory.coins
     for role in [0,1,3]:
-        var new_foe=game.m.spawn(role,1)
+        var new_foe=game.m.spawn(role,1,15 if role==0 else -1)
         new_foe.x=520
         game.m.deal_hit(new_foe,200)
         game.m.deal_hit(new_foe,200)

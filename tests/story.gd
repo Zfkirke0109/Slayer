@@ -16,7 +16,7 @@ func check(ok:bool,msg:String) -> void:
 func campaign() -> void:
     var m=M.new()
     check(S.LINES.size()==S.COUNT and S.STARTS.size()==S.CHAPTERS.size(),"chapter book")
-    check(not m.to_chapter(S.ROUTE,1) and m.to_chapter(S.ROUTE,0),"start without endless unlock")
+    check(m.to_chapter(S.ROUTE,1) and m.to_chapter(S.ROUTE,0),"start without endless unlock")
     var maps:={}
     var actors:={}
     var bosses:={}
@@ -26,7 +26,7 @@ func campaign() -> void:
         check(m.arena==S.ground(n) and not maps.has(m.arena),"unique stage")
         check(S.STARTS[S.chapter(n)]<=n and m.stage_title(n)!="","valid location")
         maps[m.arena]=true
-        check((n>=9 and n<39)==(m.trip.map_index>=15),"inside the castle")
+        check((n>=9 and n<39)==(m.trip.map_index>=15 and m.trip.map_index<M.Endless.RIVER),"inside the castle")
         check(m.wave.size()==m.trip.lineup.size(),"formation")
         var title:String=m.stage_title(n)
         if n%2: m.trip.arrival=0
@@ -55,17 +55,17 @@ func campaign() -> void:
         m.bag.write_to(save)
         var retry=M.new()
         retry.bag.restore(save)
-        check(retry.to_chapter(7,n) and not retry.to_chapter(7,n+2),"replay and locked stage")
+        check(retry.to_chapter(7,n) and retry.to_chapter(7,(n+2)%S.COUNT) and retry.to_chapter(7,n),"open replay and jump")
         check(retry.stage_title(n)==title and retry.bag.coins==m.bag.coins,"resumed stage")
         check(retry.max_hp<=21 and retry.shield_capacity<=3 and retry.power<=8,"retry ceilings")
         check(retry.bag.keep_record==clampi(n-8,0,30) and not retry.bag.records.has("5"),"Keep unlocks independent")
-        check(m.campaign_complete()==(n==53),"completion")
+        check(m.campaign_complete()==(n==63),"completion")
         m.leave_shop()
-        if n<53 and m.mode==M.Mode.SUPPLY: m.take_upgrade(0)
-    check(maps.size()==54 and bosses.size()==30 and actors.size()==171,"campaign coverage")
+        if n<63 and m.mode==M.Mode.SUPPLY: m.take_upgrade(0)
+    check(maps.size()==64 and bosses.size()==40 and actors.size()==251,"campaign coverage")
     m.take_upgrade(0)
-    check(m.stage==53 and m.mode==M.Mode.SUPPLY,"finished campaign cannot open another chest")
-    check(not m.to_chapter(7,54) and m.stage==53,"no overflow")
+    check(m.stage==63 and m.mode==M.Mode.SUPPLY,"finished campaign cannot open another chest")
+    check(not m.to_chapter(7,64) and m.stage==63,"no overflow")
     print("Story covered ",maps.size()," stages / ",actors.size()," profiles / ",bosses.size()," encounters")
 
 func duels() -> void:
@@ -107,7 +107,7 @@ func duels() -> void:
                 follow+=1
             check(e.state=="special" and e.beat==(1 if phase==2 else 2),"original turns and enrage "+str(id))
             runs+=1
-    check(runs==87 and labels.size()==29 and icons.size()==29 and A.ARTS.size()==29,"distinct specials")
+    check(runs==117 and labels.size()==39 and icons.size()==39 and A.ARTS.size()==39,"distinct specials")
     print("Duel patterns tested ",runs," across ",labels.size()," bosses")
 
 func roster() -> void:
@@ -129,15 +129,18 @@ func roster() -> void:
     var rng=RandomNumberGenerator.new()
     rng.seed=200
     var fx=Fx.new()
-    for id in 171:
+    for id in 251:
         if id==66: continue
-        check(M.Trip.material(id) in ["scout","adult"],"living cast "+str(id))
+        check(M.Trip.material(id)=="relic" if id==52 else M.Trip.material(id) in ["scout","adult"],"cast material "+str(id))
         fx.burst(460,id,-1,1,1,["slam","lift","sweep","low","burst"][id%5],0,rng,id%6)
+        if M.Trip.intact(id):
+            check(fx.pieces.is_empty() and fx.drops.is_empty(),"intact exit "+str(id))
+            continue
         check(fx.pieces.size()==8 and fx.drops.size()>0 and fx.pieces[0].tones==Fx.REDS,"Full layers "+str(id))
         for tick in 180: fx.tick(DT)
         check(fx.moving==0 and fx.drops.is_empty(),"settled "+str(id))
         fx.clear()
-    print("Verified 15 ranged profiles and 170 Full reactions")
+    print("Verified 15 ranged profiles and 250 exit reactions")
 
 func last_hit() -> void:
     var m=M.new()
