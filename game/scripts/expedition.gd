@@ -41,7 +41,7 @@ static func material(id:int) -> String:
     return entry(id).material
 
 static func intact(id: int) -> bool:
-    return id==52 or (id>=Endless.CREWS and material(id)=="scout")
+    return valid(id) and material(id) in ["relic","scout"]
 
 static func ranged(id:int) -> bool:
     return id>=Endless.FIRST_RANGER and id<Endless.VESPER

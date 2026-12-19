@@ -48,6 +48,10 @@ func clear_stage(route: int,number: int) -> void:
     if route==0 or number<next:
         complete(route,number)
         return
+    # Stage rewards are independent of the next continuous checkpoint.
+    if number>next:
+        if route==5: grant_keep_rewards(number)
+        elif route==7 and number>=10 and number<=39: grant_keep_rewards(number-9)
     if not ahead.has(key): ahead[key]=[]
     var wins: Array=ahead[key]
     if not wins.has(number): wins.append(number)
@@ -68,9 +72,12 @@ func complete(route:int,number:int) -> void:
         keep_record=maxi(keep_record,number-9 if route==7 else number)
         grant_keep_rewards()
 
-func grant_keep_rewards() -> void:
+func grant_keep_rewards(just_cleared:int=0) -> void:
     for gear in Data.ITEMS:
-        if gear.unlock>0 and gear.unlock<=keep_record and not owned.has(gear.key):
+        var stage:int=gear.unlock
+        if stage<=0 or owned.has(gear.key): continue
+        # Include ahead wins recorded by versions that delayed the item.
+        if stage<=keep_record or stage==just_cleared or stage in ahead.get("5",[]) or (stage+9) in ahead.get("7",[]):
             owned.append(gear.key)
 
 func bounty(kind:int) -> int:

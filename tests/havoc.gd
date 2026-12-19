@@ -143,7 +143,7 @@ func _initialize() -> void:
         for id in [52,38,15,17,18,19,37]:
             fx.burst(332,id,1,1,1,"burst",0,rng)
         ok(fx.pieces.size()==[0,12,48][intensity],"living cast")
-        for id in [133,67,28]:
+        for id in [141,67,28]:
             fx.burst(400,id,1,1,1,"lift",0,rng)
         ok(fx.pieces.size()==[0,18,72][intensity],"intensity")
         for t in 220: fx.tick(1.0/60)

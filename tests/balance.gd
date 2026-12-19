@@ -119,7 +119,7 @@ func reactions() -> void:
     var rng=RandomNumberGenerator.new()
     rng.seed=190
     var fx=Fx.new()
-    for i in 6: fx.burst(305+60*i,149+i,1,1.0,1,"burst",0,rng,i)
+    for i in 6: fx.burst(305+60*i,67+i,1,1.0,1,"burst",0,rng,i)
     expect(fx.pieces.size()==48,"all eight layers per actor")
     var peak:int=fx.drops.size()
     for i in 210:
@@ -134,7 +134,7 @@ func reactions() -> void:
         fx.clear()
         fx.intensity=intensity
         for id in [15,66,67,37,52]: fx.burst(480,id,1,1.0,1,"burst",0,rng)
-        if intensity<2: fx.burst(480,149,1,1.0,1,"burst",0,rng)
+        if intensity<2: fx.burst(480,141,1,1.0,1,"burst",0,rng)
         for i in 180: fx.tick(DT)
         expect(fx.splashes.filter(func(d): return d.tones==Fx.MUD).size()==(6 if intensity==2 else 0),"comic landing for Full only")
 

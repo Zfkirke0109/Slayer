@@ -31,6 +31,8 @@ var terrain_idx:=-1
 var route:=1
 var pick:=0
 var replay:=0
+const Knockdown=preload("res://scripts/knockdown.gd")
+var knockdowns:Array[Knockdown]=[]
 var reactions:Array=[]
 var palette:=[GOLD,TEAL,Color("#ff8764"),VIOLET,Color("#aff984"),Color("#88cfff")]
 var beat:=-1
@@ -39,12 +41,18 @@ var biome:=-1
 func clear() -> void:
     sheets.clear()
     last_drawn.clear()
-    reactions.clear()
+    clear_reactions()
     terrain=null
     terrain_idx=-1
     beat=-1
 
+func clear_reactions() -> void:
+    reactions.clear()
+    knockdowns.clear()
+
 func tick(h,dt:float) -> void:
+    for fall in knockdowns:
+        if fall.age<Knockdown.DURATION: fall.advance(dt,h.reduced)
     for r in reactions: r.age+=dt
     reactions=reactions.filter(func(r): return r.age<r.life)
     var m=h.m
@@ -59,15 +67,14 @@ func tick(h,dt:float) -> void:
         h.bells.pitch_scale=pow(2.0,(base+scale[(pulse+area)%16])/12.0)
         h.bells.play()
 
-func sheet(index:int) -> Texture2D:
-
-
-    var frame:=Engine.get_process_frames()
+# Six is an idle target. Never evict an atlas still needed by a group
+# that was rendered on the preceding frame, including the exit animations.
+func sheet(index:int,frame:int=Engine.get_process_frames()) -> Texture2D:
     last_drawn[index]=frame
     if not sheets.has(index) or sheets.size()>6:
         var limit:=6 if sheets.has(index) else 5
         while sheets.size()>limit:
-            var oldest:=frame
+            var oldest:=frame-1
             var victim:=-1
             for key in sheets:
                 if last_drawn[key]<oldest:
@@ -353,17 +360,30 @@ func react(h,e:Array,variant:int,audible:=true) -> void:
     var id:int=e[4]
     if h.effects==0 or not T.valid(id): return
     var px:float=e[1]
+    var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
+    if id==52:
+        reactions.append({"id":id,"x":px,"face":e[5],"age":0.0,"life":1.16})
+        if audible: h.cue("chime")
+        return
     if T.intact(id):
-        reactions.append({"id": id,"x": px,"face": e[5],"dir": e[6],"age": 0.0,"life": 1.16,"style": 0})
-        if audible: h.cue("chime" if id==52 else "dash")
+        var fall:=Knockdown.new(e,sz,h.reduced)
+        # Retain settled poses for the encounter. Replace the older one if
+        # successive groups land in the same spot instead of stacking forever.
+        for old in knockdowns:
+            if old.age>=Knockdown.SETTLE_TIME and absf(old.landing.x-fall.landing.x)<64:
+                knockdowns.erase(old)
+                break
+        if knockdowns.size()>=16: knockdowns.pop_front()
+        knockdowns.append(fall)
+        if audible: h.cue("smash")
         return
     if h.effects==1:
         reactions.append({"id":id,"x":px,"face":e[5],"dir":e[6],"age":0.0,"life":1.26,"style":variant%3})
-    var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
     h.knockout.burst(px,id,e[5],sz,e[6],e[7],e[8],h.rng,variant)
     if audible: h.cue("splat" if h.effects==2 else "smash")
 
 func paint_reactions(h) -> void:
+    for fall in knockdowns: fall.paint(h)
     for r in reactions:
         var u:float=r.age/r.life
         var id:int=r.id
@@ -372,7 +392,6 @@ func paint_reactions(h) -> void:
         var frame:=int(r.age*10)%8
         var angle:=0.0
         if id==52:
-
             if not h.reduced: p.y-=135*u
             h.draw_arc(p-Vector2(0,76),64+58*u,0,TAU,44,Color(GOLD,fade.a),4)
             actor(h,id,0 if h.reduced else int(u*40),p,r.face,T.size(id)*(1-u*0.65),fade)

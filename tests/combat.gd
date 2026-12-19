@@ -496,7 +496,7 @@ func _initialize() -> void:
     var fx=preload("res://scripts/knockout.gd").new()
     var seeded=RandomNumberGenerator.new()
     seeded.seed=145
-    fx.burst(450,11,1,M.SCALE[11],1,"lift",0,seeded)
+    fx.burst(450,15,1,M.SCALE[15],1,"lift",0,seeded)
     var initial:int=fx.drops.size()
     for i in 6: fx.tick(1.0/60)
     check(initial>=54 and fx.drops.size()>initial,"moving pieces shed fresh droplets")
@@ -509,8 +509,8 @@ func _initialize() -> void:
     check(landed and fx.splashes.size()>30,"landing adds stains after the first burst")
     fx.clear()
     for i in range(23):
-        var id:int=i%M.RANK_NAMES.size()
-        fx.burst(5 if i%2 else 955,id%15,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
+        var id:int=15+i%5
+        fx.burst(5 if i%2 else 955,id,1,M.SCALE[id],-1 if i%2 else 1,"burst",25,seeded)
     for i in 480: fx.tick(1.0/60)
     check(fx.pieces.size()==23*8 and fx.moving==0 and fx.drops.is_empty(),"whole maximum wave remains after timers")
     for part in fx.pieces:

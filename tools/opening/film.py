@@ -246,7 +246,7 @@ if __name__=='__main__':
     audio=Path(sys.argv[sys.argv.index('--audio')+1]) if '--audio' in sys.argv else mix(work)
     if '--film-only' not in sys.argv: menu()
     encoding=['-c:a','copy'] if '--audio' in sys.argv else ['-c:a','aac','-b:a','192k']
-    cmd=['ffmpeg','-nostdin','-y','-loglevel','error','-f','rawvideo','-pixel_format','rgb24','-video_size','1280x720','-framerate',str(FPS),'-i','pipe:0','-i',str(audio),'-c:v','libx264','-threads','5','-pix_fmt','yuv420p','-crf','17','-preset','fast','-g','100',*encoding,'-movflags','+faststart','-t',str(LENGTH),str(work/'prologue.mp4')]
+    cmd=['ffmpeg','-nostdin','-y','-loglevel','error','-f','rawvideo','-pixel_format','rgb24','-video_size','1280x720','-framerate',str(FPS),'-i','pipe:0','-i',str(audio),'-map','0:v:0','-map','1:a:0','-c:v','libx264','-threads','5','-pix_fmt','yuv420p','-crf','17','-preset','fast','-g','100',*encoding,'-movflags','+faststart','-t',str(LENGTH),str(work/'prologue.mp4')]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as video:
         for i in range(round(LENGTH*FPS)):
             video.stdin.write(shot(i/FPS).tobytes())

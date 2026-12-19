@@ -2,9 +2,11 @@ extends SceneTree
 const Store=preload("res://scripts/save_store.gd")
 const Shop=preload("res://scripts/armory.gd")
 var failures:=0
+var checks:=0
 var path:="user://save-test-%d.cfg"%OS.get_process_id()
 
 func check(ok:bool,what:String) -> void:
+    checks+=1
     if not ok:
         printerr("FAIL ",what)
         failures+=1
@@ -50,9 +52,122 @@ func run() -> void:
     again.restore(Store.read(path))
     check(again.ahead.is_empty() and again.records=={"7":3} and again.last_maps["1"]=="xmas_02","bridge a gap once")
     cfg.set_value("watch","best","a".repeat(Store.MAX_BYTES))
-    check(Store.write(path,cfg)!=OK and Store.read(path).get_value("watch","best")==500,"failed write preserves good file")
+    check(game.save_store.write(path,cfg)!=OK and Store.read(path).get_value("watch","best")==500,"failed write preserves good file")
     game.queue_free()
     await process_frame
     DirAccess.remove_absolute(path)
-    print("Save migration, bounds, interrupted write and replay tests, ",failures," failures")
+    test_io()
+    await test_pending()
+    test_rewards()
+    print("Save migration, interrupted writes, replay and rewards, ",checks," checks, ",failures," failures")
     quit(int(failures>0))
+
+# Use real temporary files while controlling just the failing operation.
+class FaultStore extends Store:
+    var fault:=""
+    var attempts:=0
+    func _store(file:FileAccess,data:PackedByteArray) -> bool:
+        attempts+=1
+        if fault=="short":
+            file.store_buffer(data.slice(0,data.size()-3))
+            return false
+        if fault=="mismatch":
+            var changed:=data.duplicate()
+            changed[changed.size()-1]=32
+            return file.store_buffer(changed)
+        return super._store(file,data)
+    func _replace(source:String,dest:String) -> Error:
+        if fault=="rename": return ERR_FILE_CANT_WRITE
+        return super._replace(source,dest)
+
+func fixture(value:int) -> ConfigFile:
+    var cfg:=ConfigFile.new()
+    cfg.set_value("watch","best",value)
+    cfg.set_value("shop","coins",value+1)
+    return cfg
+
+func remove_pair() -> void:
+    for suffix in ["",".tmp"]:
+        if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
+
+func test_io() -> void:
+    remove_pair()
+    var io:=FaultStore.new()
+    check(io.write(path,fixture(1))==OK,"initial write")
+    for fault in ["short","mismatch"]:
+        var old:=FileAccess.get_file_as_bytes(path)
+        io.fault=fault
+        check(io.write(path,fixture(3))==ERR_FILE_CANT_WRITE,"detect "+fault)
+        check(FileAccess.get_file_as_bytes(path)==old and Store.read(path+".tmp")==null,"protect main "+fault)
+        io.fault=""
+        check(io.write(path,fixture(2))==OK and Store.read(path).get_value("watch","best")==2,"retry "+fault)
+    var stale:=FileAccess.get_file_as_bytes(path)
+    io.fault="rename"
+    check(io.write(path,fixture(4))==ERR_FILE_CANT_WRITE,"promotion fault")
+    check(Store.read(path).get_value("watch","best")==2 and Store.read(path+".tmp").get_value("watch","best")==4,"old and new valid")
+    var recovered:=FaultStore.new()
+    recovered.fault="rename"
+    check(recovered.recover(path).get_value("watch","best")==4,"prefer complete newer file")
+    var saved:=FileAccess.get_file_as_bytes(path+".tmp")
+    check(recovered.write(path,fixture(5))!=OK and recovered.attempts==0,"retry promotion before touching temp")
+    check(FileAccess.get_file_as_bytes(path+".tmp")==saved,"preserve pending save")
+    recovered.fault="short"
+    check(recovered.write(path,fixture(5))!=OK and Store.read(path).get_value("watch","best")==4,"protect promoted data")
+    recovered.fault=""
+    check(recovered.write(path,fixture(5))==OK,"retry after rename")
+    var out:=FileAccess.open(path+".tmp",FileAccess.WRITE)
+    out.store_buffer(stale)
+    out.close()
+    check(Store.new().recover(path).get_value("watch","best")==5,"older temporary never rolls back")
+    put_legacy_temp(70)
+    check(Store.new().recover(path).get_value("watch","best")==5,"unversioned temporary cannot replace newer file")
+    # The tail of a truncated payload may be a syntactically valid ConfigFile.
+    var complete:=FileAccess.get_file_as_string(path)
+    put(complete.get_slice("[shop]",0))
+    check(Store.read(path)==null,"reject parseable partial write")
+    remove_pair()
+
+func put_legacy_temp(value:int) -> void:
+    check(fixture(value).save(path+".tmp")==OK,"write legacy fixture")
+
+func test_pending() -> void:
+    put_legacy_temp(83)
+    var original:=FileAccess.get_file_as_bytes(path+".tmp")
+    var io:=FaultStore.new()
+    io.fault="rename"
+    var game=load("res://scenes/watch.tscn").instantiate()
+    game.save_path=path
+    game.save_store=io
+    root.add_child(game)
+    game.set_physics_process(false)
+    check(game.best==83 and game.save_error and game.pending_wallet,"schedule pending promotion")
+    game.inventory.coins=703
+    game.save_settings()
+    check(io.attempts==0 and FileAccess.get_file_as_bytes(path+".tmp")==original,"keep sole copy")
+    io.fault=""
+    game._physics_process(2.1)
+    check(not game.pending_wallet and not game.save_error and not FileAccess.file_exists(path+".tmp"),"retry during play")
+    check(Store.read(path).get_value("shop","coins")==703,"retry persists current wallet")
+    game.queue_free()
+    await process_frame
+    remove_pair()
+
+func test_rewards() -> void:
+    for route in [5,7]:
+        var offset:=9 if route==7 else 0
+        for item in Shop.Data.ITEMS:
+            if item.unlock==0: continue
+            var bag:=Shop.new()
+            var stage:int=offset+item.unlock
+            bag.clear_stage(route,stage)
+            bag.clear_stage(route,stage)
+            check(bag.owned.count(item.key)==1 and bag.keep_record==0,"grant exact item once")
+            check(bag.owned.size()==2 and bag.records.get(str(route),0)==0,"no earlier or later reward")
+            var old:=ConfigFile.new()
+            bag.write_to(old)
+            old.set_value("shop","owned",["sword"])
+            var restored:=Shop.new()
+            restored.restore(old)
+            check(restored.owned.count(item.key)==1 and restored.owned.size()==2,"repair missing reward from existing save")
+            for n in range(1,stage): restored.clear_stage(route,n)
+            check(restored.keep_record==item.unlock and restored.owned.count(item.key)==1 and restored.ahead.is_empty(),"close gaps without duplicate reward")

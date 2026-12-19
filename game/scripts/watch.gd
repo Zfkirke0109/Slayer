@@ -95,6 +95,7 @@ var adapter_line:=""
 var font:Font
 var headline:Font
 const SaveStore=preload("res://scripts/save_store.gd")
+var save_store:=SaveStore.new()
 var settings:=ConfigFile.new()
 var rng:=RandomNumberGenerator.new()
 
@@ -115,11 +116,7 @@ func _ready() -> void:
     bold.variation_embolden=0.55
     headline=bold
     rng.seed=1093
-    var restored:=SaveStore.read(save_path)
-    if restored==null:
-        restored=SaveStore.read(save_path+".tmp")
-        if restored!=null:
-            save_error=DirAccess.rename_absolute(save_path+".tmp",save_path)!=OK
+    var restored:=save_store.recover(save_path)
     if restored!=null:
         settings=restored
         inventory.restore(settings)
@@ -154,6 +151,10 @@ func _ready() -> void:
     adapter_line=adapter if adapter!="" else vendor
     print("Slayer renderer: ",driver," | ",vendor," | ",adapter)
     reset_watch()
+    if not save_store.pending.is_empty():
+        save_error=true
+        pending_wallet=true
+        flush_in=2.0
     if "campaigns" in OS.get_cmdline_user_args(): winter.open(self,Trip.Story.ROUTE,true)
 
 func reset_watch(route:=0,number:=0,offset:=0) -> void:
@@ -191,7 +192,7 @@ func save_settings() -> void:
     settings.set_value("watch","effects",effects)
     settings.set_value("watch","reduced",reduced)
     inventory.write_to(settings)
-    save_error=SaveStore.write(save_path,settings)!=OK
+    save_error=save_store.write(save_path,settings)!=OK
     pending_wallet=save_error
     if save_error: flush_in=2.0
 
@@ -282,6 +283,7 @@ func consume_events() -> void:
             save_settings()
         elif name=="post":
             leave_patrol()
+            winter.clear_reactions()
             knockout=post_floor
             pickups.clear()
             dust.clear()
@@ -296,7 +298,7 @@ func consume_events() -> void:
                 knockout=post_floor
                 pickups.clear()
                 dust.clear()
-                winter.reactions.clear()
+                winter.clear_reactions()
             release_inputs()
             swap_hint=0
             cue("warning" if name=="faceoff" else "smash")
@@ -515,7 +517,7 @@ func overlay_action(i:int) -> void:
                     floor_fx.clear()
                     floor_fx.intensity=effects
                 dust.clear()
-                winter.reactions.clear()
+                winter.clear_reactions()
                 save_settings()
             elif i==7:
                 reduced=not reduced

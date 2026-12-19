@@ -1,4 +1,4 @@
-# Boy Scout Slayer · 2.1.2
+# Boy Scout Slayer · 2.1.3
 
 Play a black-armored knight in an original side-view arcade brawler. The game features fictional scout patrols, cartoon blood, dismemberment and profanity. The armory and adult command post include two adult novelty collectibles. The opening uses the same illustrated characters as the game. At 7.02 seconds the camera cuts from the campfire to the knight drawing a sword. Choose **Skip opening** or **Replay opening** at camp.
 
@@ -115,7 +115,11 @@ Starting on round 5, some regular opponents gain extra vitality and an equipment
 
 The Briar Chainsaw costs 15,750 coins on armory page three. The twelve Keep items unlock free after stages 2, 5, 7, 10, 12, 15, 17, 20, 22, 25, 27 and 30, in page order. Try locked items on the brass gong. The mower still costs 7,500 coins and its attack interval is now 0.15 seconds.
 
-**Pause → FX** cycles Full, Off and Low. The Dreidel stays intact as it exits. The clock challenge uses no combat effects. **Motion Low** reduces ambient movement and flashes.
+**Pause → FX** cycles Full, Off and Low. Scouts fall at the point of impact and settle on the ground. Their poses remain visible for the encounter, with older poses replaced in crowded spots. Adult profiles retain their existing effects. The Dreidel stays intact as it exits. The clock challenge uses no combat effects. **Motion Low** skips the tumble and reduces ambient movement and flashes.
+
+Clearing a Keep stage awards its item immediately, including the corresponding stage in the main campaign. A checkpoint advances when every preceding stage is complete. An older save with a recorded out-of-order win receives any missing item on load.
+
+Saves include a sequence number and checksum. At startup, the game compares the primary file with any interrupted write and uses the newest complete copy. A failed rename is retried before the temporary file can be reused. Existing unnumbered saves remain readable.
 
 ### Scope and testing notes
 
@@ -266,7 +270,7 @@ Use Godot **4.7.2 stable**, JDK 17, Android SDK Platform 36, Android SDK Build T
 
 For a release artifact, run `./tools/build.sh release` and sign the unsigned APK with your own Android signing key. Android requires the same certificate for an in-place update. Keep your signing key private. A locally signed development build may require uninstalling a differently signed copy first, which clears its scores.
 
-Version 2.1.2 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
+Version 2.1.3 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
 
 The native launcher plays the bundled MP4. It stores only the selected graphics preference and starts a private Godot activity in a separate process. The Godot project contains the combat simulation, touch input, presentation, original sprite atlas and sounds. Open `game/project.godot` in Godot to edit or play the arena directly. The Android opener and graphics picker are native Android screens.
 
@@ -282,6 +286,9 @@ godot --headless --path game --script ../tests/balance.gd
 godot --headless --path game --script ../tests/story.gd
 godot --headless --path game --script ../tests/assets.gd
 godot --headless --path game --script ../tests/recovery.gd
+godot --headless --path game --script ../tests/defeat.gd
+godot --path game --rendering-method mobile --script ../tests/defeat.gd
+godot --path game --rendering-method gl_compatibility --script ../tests/defeat.gd
 godot --path game --rendering-method mobile --script ../tests/journal_render.gd
 godot --path game --rendering-method gl_compatibility --script ../tests/journal_render.gd
 python3 tests/opening.py
@@ -302,7 +309,7 @@ The endless suite advances continuously through three complete rotations and two
 
 The balance suite checks 500 rounds of supply choices, every weapon against a round 101 enemy, recovery from stun, all castle duels, the Scribe, guide coverage and group reactions. The group benchmark reports medians across 17 scripted six-enemy bursts. It times event dispatch and 90 effects updates separately. GPU rendering, deferred saves and phone frame times are outside those measurements.
 
-The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits and 64 distinct maps. The journal rendering suite measures labels and opens every portrait in both poses. The save tests exercise bad input, interrupted writes, legacy settings and out-of-order progress.
+The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits and 64 distinct maps. The journal rendering suite measures labels and opens every portrait in both poses. The knockout tests cover 120 Scout profiles at all three effects settings, reduced motion, screen edges, repeated hits, encounter transitions and a seven-atlas cache. The save tests cover short writes, read-back mismatches, failed renames, stale copies, legacy settings and out-of-order progress.
 
 The Havoc suite checks all six side routes, map and gear eligibility, unlocks, saves and timed objectives. The rendering tests use scripted encounters. Desktop checks use Vulkan and OpenGL ES through ANGLE on Mesa llvmpipe. Device performance, suspend behavior and haptics need physical Android testing.
 
