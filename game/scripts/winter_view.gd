@@ -49,7 +49,7 @@ func tick(h,dt:float) -> void:
     reactions=reactions.filter(func(r): return r.age<r.life)
     var m=h.m
     var area:int=m.trip.map_index
-    if area<0 or m.mode!=m.Mode.PLAY or h.music_muted: return
+    if area<0 or m.mode!=m.Mode.PLAY or h.music_muted or not h.audio_output: return
     var pulse:=int(m.stage_time*2)
     if pulse!=beat or area!=biome:
         beat=pulse

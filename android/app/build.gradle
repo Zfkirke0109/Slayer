@@ -8,8 +8,8 @@ android {
         applicationId 'dev.zfkirke.slayer'
         minSdk 29
         targetSdk 36
-        versionCode 15
-        versionName '2.1.1'
+        versionCode 16
+        versionName '2.1.2'
     }
 
     splits {

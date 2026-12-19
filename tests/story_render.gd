@@ -104,7 +104,12 @@ func run() -> void:
         arts+=1
     var last=game.m
     check(arts==39,"every special rendered")
-    last.deal_hit(last.enemies.front(),5000)
+    var chief=last.enemies.front()
+    check(chief.profile==250,"last chieftain")
+    if chief.ward>0:
+        last.deal_hit(chief,5000)
+        check(chief.hp>0 and chief.ward==0,"ward takes first strike")
+    last.deal_hit(chief,5000)
     game.consume_events()
     check(game.knockout.pieces.size()==8,"boss breakup")
     for i in 100:
@@ -139,7 +144,7 @@ func run() -> void:
         game.m.deal_hit(e,e.hp,"burst")
     game.consume_events()
     game.m.enemies.clear()
-    check(game.knockout.pieces.size()==40 and game.winter.reactions.is_empty(),"adult Full effects")
+    check(game.knockout.pieces.size()==32 and game.winter.reactions.size()==1 and game.winter.reactions[0].id==52,"relic stays intact")
     for i in 17: game.knockout.tick(1.0/60)
     await frame("group")
     DirAccess.remove_absolute(game.save_path)

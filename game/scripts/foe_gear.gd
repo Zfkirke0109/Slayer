@@ -1,5 +1,5 @@
 extends RefCounted
-## Hostile equipment IDs 0–32 share armory art. 33+ have no shop registration.
+## Hostile equipment IDs 0–36 share armory art. 37+ have no shop registration.
 const Shop=preload("res://scripts/armory.gd")
 const FIRST=37
 const RANGED=FIRST+6

@@ -180,9 +180,11 @@ func run_checks() -> void:
         var rank:int=[10,12,13,14][i]
         fx.burst([128,275,535,827][i],rank,1,Model.SCALE[rank],(-1 if i%2==0 else 1),
             ["low","sweep","lift","slam"][i],0,game.rng)
-    for frame in 460: fx.tick(1.0/60)
+    for frame in 180: fx.tick(1.0/60)
+    var settled_marks:int=fx.splashes.size()
+    for frame in 320: fx.tick(1.0/60)
     check(fx.pieces.size()==40 and fx.moving==0 and fx.drops.is_empty(),"all eight layers settle per scout")
-    check(fx.splashes.size()>=140,"blood persists beyond five seconds")
+    check(settled_marks>0 and fx.splashes.size()==settled_marks,"all settled marks persist for five more seconds")
     game.m.x=410
     game.queue_redraw()
     await process_frame

@@ -5,6 +5,7 @@ const Trip=Model.Trip
 var winter=Winter.new()
 var effects:=2
 var reduced:=false
+var audio_output:=DisplayServer.get_name()!="headless"
 var bells:=AudioStreamPlayer.new()
 var engine:=AudioStreamPlayer.new()
 const GROUNDS = [preload("res://art/ground0.png"), preload("res://art/ground1.png"), preload("res://art/ground2.png"),
@@ -93,6 +94,7 @@ var driver_line:=""
 var adapter_line:=""
 var font:Font
 var headline:Font
+const SaveStore=preload("res://scripts/save_store.gd")
 var settings:=ConfigFile.new()
 var rng:=RandomNumberGenerator.new()
 
@@ -113,14 +115,13 @@ func _ready() -> void:
     bold.variation_embolden=0.55
     headline=bold
     rng.seed=1093
-    var loaded:=settings.load(save_path)==OK
-    if not loaded:
-
-        settings=ConfigFile.new()
-        if FileAccess.file_exists(save_path+".tmp") and settings.load(save_path+".tmp")==OK:
-            loaded=true
+    var restored:=SaveStore.read(save_path)
+    if restored==null:
+        restored=SaveStore.read(save_path+".tmp")
+        if restored!=null:
             save_error=DirAccess.rename_absolute(save_path+".tmp",save_path)!=OK
-    if loaded:
+    if restored!=null:
+        settings=restored
         inventory.restore(settings)
         best=Armory.natural(settings.get_value("watch","best",0))
         muted=saved_flag("muted")
@@ -136,7 +137,7 @@ func _ready() -> void:
     music.stream=SCORE[0]
     music.volume_db=BATTLE_DB
     add_child(music)
-    music.play()
+    if audio_output: music.play()
     sync_music(0.0)
     for i in range(7):
         var voice=AudioStreamPlayer.new()
@@ -182,16 +183,15 @@ var flush_in:=0.0
 var freeze_cooldown:=0.0
 
 func save_settings() -> void:
+    # Persist only recognized values, even after migrating an older save.
+    settings=ConfigFile.new()
     settings.set_value("watch","best",best)
     settings.set_value("watch","muted",muted)
     settings.set_value("watch","music_muted",music_muted)
     settings.set_value("watch","effects",effects)
     settings.set_value("watch","reduced",reduced)
     inventory.write_to(settings)
-    var status=settings.save(save_path+".tmp")
-    if status==OK:
-        status=DirAccess.rename_absolute(save_path+".tmp",save_path)
-    save_error=status!=OK
+    save_error=SaveStore.write(save_path,settings)!=OK
     pending_wallet=save_error
     if save_error: flush_in=2.0
 
@@ -218,11 +218,12 @@ func sync_music(dt:float) -> void:
             music.volume_db=move_toward(music.volume_db,-44,dt*150)
             if music.volume_db>-44: return
             music.stream=SCORE[track]
-            music.play()
+            if audio_output: music.play()
     if music.volume_db!=level:
         music.volume_db=move_toward(music.volume_db,level,dt*(94.0 if music.volume_db<CAMP_DB else 21.0))
 
 func cue(name:String) -> void:
+    if not audio_output: return
     if name=="pulse": name="hit"
     if name=="cut" and inventory.equipped in [6,20]:
         if muted: return
@@ -1110,7 +1111,7 @@ func return_to_camp() -> void:
     # A boss cue can still be mixing when Return to camp is pressed. Keep
     # weak references only, and bound the wait if the OS suspends audio.
     var playing:Array[WeakRef]=[]
-    for player in players+[music]:
+    for player in players+[music,engine,bells]:
         if player.has_stream_playback():
             playing.append(weakref(player.get_stream_playback()))
     stop_audio()
@@ -1126,6 +1127,8 @@ func _exit_tree() -> void:
 func stop_audio() -> void:
     engine.stop()
     bells.stop()
+    bells.stream=null
+    engine.stream=null
     music.stop()
     music.stream=null
     for voice in players:

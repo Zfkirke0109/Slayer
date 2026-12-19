@@ -68,7 +68,7 @@ func run() -> void:
             e.x=[95,272,592,828][j]
             e.phase=j
             if j==3:
-                e.gear=37+i%11
+                e.gear=M.Gear.FIRST+i%6
                 e.gear_turn=true
                 e.state="tell"
                 e.timer=.42

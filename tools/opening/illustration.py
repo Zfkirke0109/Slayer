@@ -10,18 +10,37 @@ def setup(name, signatures):
     return lib
 ptr=C.c_void_p; fl=C.c_double; ui=C.c_int
 svg=setup('librsvg-2.so.2',[('rsvg_handle_new_from_data',ptr,[C.c_char_p,C.c_size_t,ptr]),('rsvg_handle_render_cairo',ui,[ptr,ptr])])
-ca=setup('libcairo.so.2',[('cairo_image_surface_create',ptr,[ui,ui,ui]),('cairo_create',ptr,[ptr]),('cairo_scale',None,[ptr,fl,fl]),('cairo_surface_flush',None,[ptr]),('cairo_image_surface_get_data',ptr,[ptr]),('cairo_destroy',None,[ptr]),('cairo_surface_destroy',None,[ptr])])
+ca=setup('libcairo.so.2',[('cairo_surface_status',ui,[ptr]),('cairo_status',ui,[ptr]),('cairo_image_surface_create',ptr,[ui,ui,ui]),('cairo_create',ptr,[ptr]),('cairo_scale',None,[ptr,fl,fl]),('cairo_surface_flush',None,[ptr]),('cairo_image_surface_get_data',ptr,[ptr]),('cairo_destroy',None,[ptr]),('cairo_surface_destroy',None,[ptr])])
 obj=setup('libgobject-2.0.so.0',[('g_object_unref',None,[ptr])])
 def raster(body, w, h, scale=1):
     data=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'.encode()
     rw,rh=round(w*scale),round(h*scale)
-    surf=ca.cairo_image_surface_create(0,rw,rh); cr=ca.cairo_create(surf)
-    handle=svg.rsvg_handle_new_from_data(data,len(data),None)
-    ca.cairo_scale(cr,rw/w,rh/h); svg.rsvg_handle_render_cairo(handle,cr);ca.cairo_surface_flush(surf)
-    raw=C.string_at(ca.cairo_image_surface_get_data(surf),rw*rh*4)
-    im=Image.frombytes('RGBa',(rw,rh),raw,'raw','BGRa').convert('RGBA')
-    obj.g_object_unref(handle);ca.cairo_destroy(cr);ca.cairo_surface_destroy(surf)
-    return im
+    if w<=0 or h<=0 or min(rw,rh)<1 or max(rw,rh)>8192 or rw*rh>32_000_000:
+        raise ValueError("Invalid raster size")
+    surf=cr=handle=None
+    try:
+        surf=ca.cairo_image_surface_create(0,rw,rh)
+        if not surf or ca.cairo_surface_status(surf):
+            raise MemoryError("Unable to allocate the illustration surface")
+        cr=ca.cairo_create(surf)
+        if not cr or ca.cairo_status(cr):
+            raise MemoryError("Unable to initialize the illustration context")
+        handle=svg.rsvg_handle_new_from_data(data,len(data),None)
+        if not handle: raise ValueError("Invalid illustration")
+        ca.cairo_scale(cr,rw/w,rh/h)
+        if not svg.rsvg_handle_render_cairo(handle,cr) or ca.cairo_status(cr):
+            raise RuntimeError("Illustration rendering failed")
+        ca.cairo_surface_flush(surf)
+        pixels=ca.cairo_image_surface_get_data(surf)
+        if not pixels or ca.cairo_surface_status(surf):
+            raise RuntimeError("Illustration surface is unreadable")
+        raw=C.string_at(pixels,rw*rh*4)
+        return Image.frombytes('RGBa',(rw,rh),raw,'raw','BGRa').convert('RGBA')
+    finally:
+        if handle: obj.g_object_unref(handle)
+        if cr: ca.cairo_destroy(cr)
+        if surf: ca.cairo_surface_destroy(surf)
+
 def path(d,fill,stroke='none',sw=1):
     return f'<path d="{d}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/>'
 def circle(x,y,r,c):

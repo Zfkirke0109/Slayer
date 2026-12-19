@@ -1,9 +1,9 @@
-; Boy Scout Slayer • The Hollow Bell
+; Boy Scout Slayer • The Stolen Forest
 config_version=5
 
 [application]
 config/name="Boy Scout Slayer"
-config/version="2.1.1"
+config/version="2.1.2"
 config/features=PackedStringArray("4.7", "Mobile")
 run/main_scene="res://scenes/watch.tscn"
 config/use_custom_user_dir=true

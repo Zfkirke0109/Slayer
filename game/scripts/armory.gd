@@ -99,7 +99,13 @@ func write_to(config:ConfigFile) -> void:
     config.set_value("shop","equipped",item().key)
 
 static func natural(value: Variant,fallback:=0) -> int:
-    if value is int or (value is float and is_finite(value)) or (value is String and value.is_valid_int()):
+    # Keep headroom for payouts, score increments and a next-stage lookup.
+    const MAX_SAVED=9_000_000_000_000_000
+    if value is String:
+        if value.length()>18 or not value.is_valid_int(): return fallback
+        value=int(value)
+    if value is float and (not is_finite(value) or absf(value)>MAX_SAVED): return fallback
+    if (value is int or value is float) and value<=MAX_SAVED:
         return maxi(0,int(value))
     return fallback
 
@@ -121,7 +127,7 @@ func restore(config:ConfigFile) -> void:
                 if stage>int(records.get(key,0))+1 and stage<=Routes.length(route):
                     if not ahead.has(key): ahead[key]=[]
                     if stage not in ahead[key]: ahead[key].append(stage)
-        if maps is Dictionary and maps.get(key) is String:
+        if maps is Dictionary and maps.get(key) is String and maps[key].length()<=80:
             last_maps[key]=maps[key]
     endless_record=records.get("0",0)
     keep_record=clampi(maxi(records.get("5",0),records.get("7",0)-9),0,30)
