@@ -144,7 +144,7 @@ func run() -> void:
         game.m.deal_hit(e,e.hp,"burst")
     game.consume_events()
     game.m.enemies.clear()
-    check(game.knockout.pieces.size()==32 and game.winter.reactions.size()==1 and game.winter.reactions[0].id==52,"relic stays intact")
+    check(game.knockout.pieces.size()==32 and game.winter.knockdowns.size()==1 and game.winter.knockdowns[0].relic,"relic stays intact")
     for i in 17: game.knockout.tick(1.0/60)
     await frame("group")
     DirAccess.remove_absolute(game.save_path)

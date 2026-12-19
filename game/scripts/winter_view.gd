@@ -36,7 +36,6 @@ var pick:=0
 var replay:=0
 const Knockdown=preload("res://scripts/knockdown.gd")
 var knockdowns:Array[Knockdown]=[]
-var reactions:Array=[]
 var palette:=[GOLD,TEAL,Color("#ff8764"),VIOLET,Color("#aff984"),Color("#88cfff")]
 var beat:=-1
 var biome:=-1
@@ -53,14 +52,11 @@ func clear() -> void:
     beat=-1
 
 func clear_reactions() -> void:
-    reactions.clear()
     knockdowns.clear()
 
 func tick(h,dt:float) -> void:
     for fall in knockdowns:
         if fall.age<Knockdown.DURATION: fall.advance(dt,h.reduced)
-    for r in reactions: r.age+=dt
-    reactions=reactions.filter(func(r): return r.age<r.life)
     var m=h.m
     var area:int=m.trip.map_index
     if area<0 or m.mode!=m.Mode.PLAY or h.music_muted or not h.audio_output: return
@@ -377,15 +373,11 @@ func tracer(h,shot:Dictionary,p:Vector2) -> void:
 
 func react(h,e:Array,variant:int,audible:=true) -> void:
     var id:int=e[4]
-    if h.effects==0 or not T.valid(id): return
+    if not T.valid(id): return
     var px:float=e[1]
     var sz:float=h.Model.SCALE[id] if id<25 else T.size(id)
-    if id==52:
-        reactions.append({"id":id,"x":px,"face":e[5],"age":0.0,"life":1.16})
-        if audible: h.cue("chime")
-        return
-    if T.intact(id):
-        var fall:=Knockdown.new(e,sz,h.reduced)
+    if h.effects==0 or T.material(id)!="adult":
+        var fall:=Knockdown.new(e,sz,h.reduced or h.effects==0,T.material(id)=="relic")
         # Retain settled poses for the encounter. Replace the older one if
         # successive groups land in the same spot instead of stacking forever.
         for old in knockdowns:
@@ -394,33 +386,13 @@ func react(h,e:Array,variant:int,audible:=true) -> void:
                 break
         if knockdowns.size()>=16: knockdowns.pop_front()
         knockdowns.append(fall)
-        if audible: h.cue("smash")
+        if audible and h.effects!=0: h.cue("chime" if fall.relic else "smash")
         return
-    if h.effects==1:
-        reactions.append({"id":id,"x":px,"face":e[5],"dir":e[6],"age":0.0,"life":1.26,"style":variant%3})
-    h.knockout.burst(px,id,e[5],sz,e[6],e[7],e[8],h.rng,variant)
+    h.knockout.burst(px,id,e[5],sz,e[6],e[7],e[8],h.rng,variant,h.reduced)
     if audible: h.cue("splat" if h.effects==2 else "smash")
 
 func paint_reactions(h) -> void:
     for fall in knockdowns: fall.paint(h)
-    for r in reactions:
-        var u:float=r.age/r.life
-        var id:int=r.id
-        var fade:=Color(1,1,1,1-smoothstep(.4,1,u))
-        var p:=Vector2(r.x,402)
-        var frame:=int(r.age*10)%8
-        var angle:=0.0
-        if id==52:
-            if not h.reduced: p.y-=135*u
-            h.draw_arc(p-Vector2(0,76),64+58*u,0,TAU,44,Color(GOLD,fade.a),4)
-            actor(h,id,0 if h.reduced else int(u*40),p,r.face,T.size(id)*(1-u*0.65),fade)
-            continue
-        if not h.reduced:
-            p.x+=r.dir*u*(115 if r.style==0 else 31)
-            if r.style==1: angle=r.dir*u*1.45
-            if r.style==2: frame=13
-        if id>=25: actor(h,id,frame,p,r.face,T.size(id),fade,angle)
-        else: h.patrol_actor(id,frame,p,r.face,h.Model.SCALE[id],0,fade,angle)
 
 
 func open(h,r:int=-1,standalone:=false,finished:=false) -> void:

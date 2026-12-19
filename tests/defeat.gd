@@ -2,6 +2,7 @@ extends SceneTree
 const M=preload("res://scripts/watch_model.gd")
 const Fall=preload("res://scripts/knockdown.gd")
 const DT=1.0/60
+const MOTIONS=["low","sweep","lift","slam","burst"]
 var failures:=0
 var checks:=0
 var target:=""
@@ -27,7 +28,8 @@ func snap(label:String) -> void:
 
 func defeat(id:int,x:float,altitude:float,style:String) -> void:
     var face:int=-1 if x>g.m.x else 1
-    var foe=g.m.spawn(M.Trip.entry(id).kind if id>=25 else 0,face,id)
+    var kind:int=M.Trip.entry(id).kind if id>=25 else (3 if id in M.Captains.ORDER else 0)
+    var foe=g.m.spawn(kind,face,id)
     foe.x=x
     foe.h=altitude
     var kills:int=g.m.kills
@@ -40,6 +42,96 @@ func defeat(id:int,x:float,altitude:float,style:String) -> void:
     g.dust.clear()
     g.m.enemies.clear()
 
+func adult_profiles() -> void:
+    var fx=g.knockout
+    var total:=0
+    for id in M.Trip.FIRST+M.Trip.D.ACTORS.size():
+        if M.Trip.material(id)!="adult": continue
+        total+=1
+        for mode in [2,1,0]:
+            g.effects=mode
+            fx.intensity=mode
+            for reduced in [false,true]:
+                g.reduced=reduced
+                g.winter.clear_reactions()
+                fx.reset_motion()
+                defeat(id,-18 if id%2 else 980,float((id%4)*32),MOTIONS[id%5])
+                if mode==0:
+                    check(fx.pieces.is_empty() and fx.drops.is_empty() and fx.splashes.is_empty(),"FX Off")
+                    check(g.winter.knockdowns.size()==1 and g.winter.knockdowns[0].still,"static pose with FX Off")
+                    continue
+                check(fx.pieces.size()==8 and g.winter.knockdowns.is_empty(),"all layers for adult %d / FX %d"%[id,mode])
+                check(not fx.drops.is_empty() and not fx.splashes.is_empty(),"visible impact %d"%id)
+                if mode==1 or reduced: check(fx.ribbons.is_empty(),"simplified effects")
+                for tick in 180: fx.tick(DT)
+                check(fx.moving==0 and fx.drops.is_empty(),"settled %d"%id)
+                for part in fx.pieces:
+                    check(part.rest and part.p.is_finite() and part.p.x>=18 and part.p.x<=942,"rest in bounds")
+    check(total==129,"all adult profiles")
+    fx.reset_motion()
+    g.effects=2
+    fx.intensity=2
+    g.reduced=false
+    g.winter.clear_reactions()
+    # A new event must still be visible after earlier attacks have filled the pools.
+    fx.palette=fx.REDS
+    for n in fx.MAX_MARKS: fx.pool(55,408,3,0)
+    fx.palette=fx.AMBER
+    for n in fx.COMIC_LIMIT: fx.pool(55,410,2,0)
+    for i in 16:
+        defeat(15+i%5,120+i*44,0,"burst")
+        var x:=120+i*44
+        check(fx.drops.any(func(d): return d.p.x==x),"fresh spray during group attack")
+        check(fx.ribbons.any(func(r): return r.p.x==x),"fresh trail during group attack")
+        check(fx.splashes.any(func(d): return d.p.x==x and d.r>=12),"fresh primary mark during group attack")
+        check(fx.splashes.size()<=fx.MAX_MARKS+fx.COMIC_LIMIT,"bounded ground marks")
+        check(fx.drops.size()<=fx.MAX_DROPS and fx.ribbons.size()<=fx.MAX_RIBBONS,"bounded group attack")
+    fx.reset_motion()
+    defeat(52,640,0,"sweep")
+    g.m.mode=M.Mode.LOST
+    for tick in 80: g._physics_process(DT)
+    g.m.mode=M.Mode.PLAY
+    check(g.winter.knockdowns.size()==1 and g.winter.knockdowns[0].profile==52,"relic remains on ground")
+    check(not g.winter.knockdowns.is_empty() and g.winter.knockdowns[0].age==Fall.DURATION,"last impact settles after player defeat")
+    check(fx.pieces.is_empty() and fx.drops.is_empty(),"relic is not a combatant with blood")
+    check(g.m.spawn(3,1,M.Trip.CHERUB).is_empty(),"timed challenge stays noncombat")
+    g.winter.clear_reactions()
+    # The room transition must not clear the final hit while it is still airborne.
+    g.m.start_stage(2)
+    g.m.queue_index=g.m.wave.size()-3
+    g.m.spawn_in=0
+    defeat(15,640,80,"lift")
+    for tick in floori(M.FINISH_HOLD/DT):
+        g.m.step(DT,0)
+        fx.tick(DT)
+    check(not g.m.command_post and g.m.spawn_in>0,"hold the room until the last tick")
+    check(fx.pieces.size()==8 and fx.pieces.all(func(p): return p.bounces>0),"land before command post")
+    g.m.step(DT,0)
+    g.consume_events()
+    check(g.m.command_post and g.knockout==g.post_floor,"command post still starts")
+    g.clear_round()
+    g.m.start_stage(0)
+    g.m.spawn_in=100
+
+func render_roster() -> void:
+    if target=="": return
+    for mode in [1,2]:
+        g.effects=mode
+        g.knockout.intensity=mode
+        var slot:=0
+        for id in M.Trip.FIRST+M.Trip.D.ACTORS.size():
+            if not M.Trip.valid(id): continue
+            defeat(id,80+slot*160,0,MOTIONS[id%5])
+            slot+=1
+            if slot<6 and id!=M.Trip.FIRST+M.Trip.D.ACTORS.size()-1: continue
+            for tick in 110:
+                g.winter.tick(g,DT)
+                g.knockout.tick(DT)
+                if tick in [10,109]: await snap("roster%d_%03d_%03d"%[mode,id,tick])
+            g.knockout.reset_motion()
+            g.winter.clear_reactions()
+            slot=0
+
 func run() -> void:
     g=load("res://scenes/watch.tscn").instantiate()
     g.save_path="user://defeat-%d.cfg"%OS.get_process_id()
@@ -48,6 +140,9 @@ func run() -> void:
     g.m.x=475
     g.m.stage_time=8
     g.m.spawn_in=100
+    adult_profiles()
+    await render_roster()
+    g.winter.clear()
     var total:=0
     for id in M.Trip.FIRST+M.Trip.D.ACTORS.size():
         if M.Trip.material(id)!="scout": continue
@@ -62,10 +157,10 @@ func run() -> void:
                 var x:=4.0 if id%2 else 957.0
                 defeat(id,x,height,["low","sweep","lift","slam","burst"][id%5])
                 check(g.knockout.drops.is_empty() and g.knockout.pieces.is_empty(),"intact scout")
-                check(g.winter.reactions.is_empty() and g.winter.knockdowns.size()==int(mode>0),"feedback setting")
-                if mode==0 or g.winter.knockdowns.is_empty(): continue
+                check(g.winter.knockdowns.size()==1,"one pose for each Scout")
+                if g.winter.knockdowns.is_empty(): continue
                 var fall:Fall=g.winter.knockdowns[0]
-                if reduced: check(fall.center==fall.landing,"reduced pose")
+                if reduced or mode==0: check(fall.center==fall.landing,"reduced pose")
                 else: check(is_equal_approx(fall.center.y+fall.pivot,M.GROUND-height),"start at hit height")
                 for i in 80:
                     g.winter.tick(g,DT)
@@ -123,6 +218,6 @@ func run() -> void:
     check(g.winter.sheets.size()==6,"trim idle atlases")
     g.commit_best()
     DirAccess.remove_absolute(g.save_path)
-    print("Defeat ",total," profiles, ",checks," checks, ",failures," failures")
+    print("Defeat ",total," Scouts, 129 adults, 1 relic and 1 timed challenge, ",checks," checks, ",failures," failures")
     if failures==0: g.return_to_camp()
     else: quit(1)

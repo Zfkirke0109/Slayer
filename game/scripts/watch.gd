@@ -336,7 +336,7 @@ func consume_events() -> void:
                     hitstop=.014
                     freeze_cooldown=.19
                 var variation:int=(e[5]+e[6]+e[3])%3
-                if hits<=2: knockout.impact(Vector2(e[1],402-e[2]),e[3],e[4],variation,rng)
+                if hits<=2 and not reduced: knockout.impact(Vector2(e[1],402-e[2]),e[3],e[4],variation,rng)
                 var color:Color=winter.palette[(e[5]+variation)%6]
                 sparks(e[1],e[2],3 if group else 5+4*variation,color)
                 shake=.08
@@ -357,8 +357,8 @@ func _physics_process(dt:float) -> void:
         fps_time=0.0
         fps_sample=Engine.get_frames_per_second()
     if m.mode==Model.Mode.SHOP: shop_view.tick(self,dt)
+    if m.mode in [Model.Mode.PLAY,Model.Mode.LOST]: winter.tick(self,dt)
     if m.mode==Model.Mode.PLAY:
-        winter.tick(self,dt)
         var left=held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
         var right=held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
         var axis=float(int(right)-int(left))
@@ -386,7 +386,7 @@ func _physics_process(dt:float) -> void:
             else: commit_best()
     if m.mode not in [Model.Mode.PAUSE,Model.Mode.GUIDE,Model.Mode.ROUTES]:
         knockout.tick(dt)
-        if knockout.moving==0 and knockout.drops.is_empty() and (not knockout.pieces.is_empty() or not knockout.splashes.is_empty()):
+        if knockout.moving==0 and knockout.drops.is_empty() and knockout.ribbons.is_empty() and (not knockout.pieces.is_empty() or not knockout.splashes.is_empty()):
             knockout.archive(self,m.arena)
         shake=maxf(0,shake-dt)
         for coin in pickups:
@@ -726,6 +726,7 @@ func game_world() -> void:
     winter.paint_reactions(self)
     shadow_at(m.x,26,m.footing)
     for e in m.enemies:
+        if e.hp<=0: continue
         shadow_at(e.x,40 if e.kind==3 else 20)
         var sz:float=Model.SCALE[e.profile] if e.profile<25 else Trip.size(e.profile)
         if e.kind==3 and e.state=="special":

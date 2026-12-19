@@ -142,10 +142,10 @@ func _initialize() -> void:
         ok(fx.pieces.is_empty() and fx.drops.is_empty(),"noncombat puzzle")
         for id in [52,38,15,17,18,19,37]:
             fx.burst(332,id,1,1,1,"burst",0,rng)
-        ok(fx.pieces.size()==[0,12,48][intensity],"living cast")
+        ok(fx.pieces.size()==[0,48,48][intensity],"living cast")
         for id in [141,67,28]:
             fx.burst(400,id,1,1,1,"lift",0,rng)
-        ok(fx.pieces.size()==[0,18,72][intensity],"intensity")
+        ok(fx.pieces.size()==[0,72,72][intensity],"intensity")
         for t in 220: fx.tick(1.0/60)
         ok(fx.moving==0 and fx.drops.is_empty(),"no stale motion")
     print("Havoc: %d checks, %d failures, %d maps, %d enemy items."%[count,failures,stages.size(),equipment.size()])

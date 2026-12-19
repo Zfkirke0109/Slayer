@@ -14,6 +14,8 @@ var ribbons:Array=[]
 const MUD=[Color("#7b411b"),Color("#a9602b"),Color("#472618"),Color("#e6a05a")]
 const MAX_DROPS=164
 const MAX_MARKS=192
+const MAX_RIBBONS=10
+const MIN_SPRAY=8
 const REDS=[Color("#9f1327"),Color("#cb2332"),Color("#771022"),Color("#ff4241")]
 # Pivots in the patrol rig, in order: head, cap, pack/torso, arms, legs, equipment.
 const PIVOTS=[Vector2(95,54),Vector2(94,26),Vector2(105,120),Vector2(54,105),
@@ -91,10 +93,11 @@ func clear() -> void:
     floors.clear()
 
 func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
-        elevation:float,rng:RandomNumberGenerator,variant:int=0) -> void:
-    if intensity==0 or not Trip.valid(profile) or Trip.intact(profile): return
+        elevation:float,rng:RandomNumberGenerator,variant:int=0,reduced:=false) -> void:
+    if intensity==0 or not Trip.valid(profile) or Trip.material(profile)!="adult": return
+    var simple:=intensity==1 or reduced
     palette=REDS
-    x=clampf(x,22,938)
+    x=clampf(x,38,922)
     var impulse:=Vector2(155,-180)
     var spread:=4.4
     match motion:
@@ -109,7 +112,6 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
     elif variant==5: impulse=Vector2(105,-164) # Delayed rebound
     var busy:=moving>=16 or drops.size()>104
     for i in PIVOTS.size():
-        if intensity==1 and i not in [1,7]: continue
         var delta:Vector2=(PIVOTS[i]-Vector2(100,230))*Vector2(-face,1)*.414*size
         var vel:=Vector2(direction*impulse.x+delta.x*spread+rng.randf_range(-64,64),
             impulse.y+rng.randf_range(-83,54))
@@ -126,31 +128,41 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
         var target_angle:float=rng.randf_range(-.22,.22)
         if i in [2,4,5,6,7]: target_angle+=PI*.5
         if rng.randf()>.5: target_angle+=PI
+        if reduced:
+            vel=Vector2(vel.x*.32,55)
+            spin=0.0
         var floor_y:float=GROUND+7-RADII[i]*size+rng.randf_range(-3.5,4)
         pieces.append({"p":Vector2(x,GROUND-elevation)+delta,"v":vel,"angle":0.0,"spin":spin,
             "slot":i,"floor":floor_y,"rest":false,"target":target_angle,"bounces":0,
-            "drips":(2 if busy else 5) if i in [0,2,5,6] else 0,"next":elapsed+.045+i*.005,
+            "drips":(2 if busy else 5) if not simple and i in [0,2,5,6] else 0,"next":elapsed+.045+i*.005,
             "source":Rect2(160*i,160*profile,160,160),"size":Vector2(face,1)*size})
         var part:Dictionary=pieces.back()
         part.tones=palette
         part.style=variant
-        part.heavy=motion in ["burst","slam"] or variant in [2,4]
+        part.heavy=intensity==2
+        part.simple=simple
+        part.reduced=reduced
+        if reduced: part.angle=target_angle
         if profile>=25:
             var index:=profile-25
             part.source=Rect2((index%4*8+i)*64,(index/4)*64,64,64)
             part.offset=[Vector2(30,16),Vector2(30,8),Vector2(30,33),Vector2(17,32),Vector2(40,34),Vector2(25,52),Vector2(35,52),Vector2(46,28)][i]
             part.p=Vector2(x,GROUND-elevation)+(part.offset-Vector2(32,60))*Vector2(face,1)*1.65*size
+        part.p.x=clampf(part.p.x,18,942)
         moving+=1
     var height:float=19.0 if motion=="low" else 46.0
     var origin:=Vector2(x,GROUND-elevation-height)
-    # A tight directional fan over a wider scatter. Finishers scatter on both sides.
-    if intensity==1: return
-    var count:=mini(MAX_DROPS-drops.size(),14 if busy else (60 if motion=="burst" else 54))
-    for i in (1 if busy else 3+variant%3):
+    # Leave room for each new impact even when landing accents filled the pool.
+    if drops.size()>MAX_DROPS-MIN_SPRAY:
+        drops=drops.slice(drops.size()-(MAX_DROPS-MIN_SPRAY))
+    var requested:=MIN_SPRAY if simple else (14 if busy else (60 if motion=="burst" else 54))
+    var count:=mini(MAX_DROPS-drops.size(),requested)
+    var trails:=0 if simple else (1 if busy else 3+variant%3)
+    for i in trails:
         var arc:=Vector2(impulse.x*direction,impulse.y).rotated(rng.randf_range(-.87,.87))
         if i==0: arc.x*=-1
-        if ribbons.size()<10:
-            ribbons.append({"p":origin,"v":arc*1.35,"points":PackedVector2Array([origin]),"life":.38,"tones":palette})
+        if ribbons.size()>=MAX_RIBBONS: ribbons.pop_front()
+        ribbons.append({"p":origin,"v":arc*1.35,"points":PackedVector2Array([origin]),"life":.38,"tones":palette})
     for i in count:
         var vel:=Vector2(rng.randf_range(-222,222)+direction*impulse.x*.81,
             impulse.y*rng.randf_range(.27,1.24)+rng.randf_range(-75,95))
@@ -158,11 +170,12 @@ func burst(x:float,profile:int,face:int,size:float,direction:int,motion:String,
             vel=Vector2(impulse.x*direction,impulse.y).rotated(rng.randf_range(-.42,.44))
             vel*=rng.randf_range(1.08,1.61)
             if motion=="burst" and i%2: vel.x*=-1
+        if reduced: vel*=.23
         droplet(origin+Vector2(0,rng.randf_range(-17,10)),vel,rng.randf_range(1.3,4.5),i,i%3==0)
-    pool(x,GROUND+7,29*size,0,direction*22.0)
+    pool(x,GROUND+7,29*size,0,direction*22.0,true)
 
 func impact(pos:Vector2,profile:int,facing:int,variant:int,rng:RandomNumberGenerator) -> void:
-    if intensity<2 or not Trip.valid(profile) or Trip.intact(profile): return
+    if intensity<2 or not Trip.valid(profile) or Trip.material(profile)!="adult": return
     palette=REDS
     if drops.size()>96: return
     for i in 6+3*variant:
@@ -173,9 +186,14 @@ func droplet(pos:Vector2,vel:Vector2,radius:float,index:int,stain:bool) -> void:
     if drops.size()>=MAX_DROPS: return
     drops.append({"p":pos,"v":vel,"radius":radius,"color":palette[index%4],"tones":palette,"stain":stain})
 
-func pool(x:float,y:float,radius:float,tone:int,drag:=0.0) -> void:
+func pool(x:float,y:float,radius:float,tone:int,drag:=0.0,primary:=false) -> void:
     var center:=Vector2(clampf(x,3,957),y)
-    if splashes.size()>=MAX_MARKS and (palette==REDS or splashes.size()>=MAX_MARKS+COMIC_LIMIT): return
+    if splashes.size()>=MAX_MARKS:
+        if primary:
+            # Replace a small mark first, then the oldest if only large marks remain.
+            var small:=splashes.find_custom(func(mark): return mark.r<12)
+            splashes.remove_at(maxi(0,small))
+        elif palette==REDS or splashes.size()>=MAX_MARKS+COMIC_LIMIT: return
     splashes.append({"p":center,"r":radius,"color":palette[tone],"tones":palette,"drag":drag,"born":elapsed})
 
 func landing(part:Dictionary) -> void:
@@ -183,6 +201,7 @@ func landing(part:Dictionary) -> void:
     var drift:float=clampf(part.v.x*.15,-38,38)
     var pos:=Vector2(part.p.x,GROUND-3)
     pool(pos.x,GROUND+6+part.slot%5,16 if heavy else 8,2,drift)
+    if part.simple: return
     # First contact only. A separate, bounded allowance keeps group hits cheap.
     if part.slot==2 and intensity==2:
         for tone in [MUD,AMBER]:
@@ -200,7 +219,7 @@ func landing(part:Dictionary) -> void:
         droplet(pos,Vector2(dx+drift*2,-vy),1.8+(j%3)*.65,j,j%3==0)
 
 func tick(dt:float) -> void:
-    if moving==0 and drops.is_empty(): return
+    if moving==0 and drops.is_empty() and ribbons.is_empty(): return
     elapsed+=dt
     for arc in ribbons:
         arc.life-=dt
@@ -231,7 +250,7 @@ func tick(dt:float) -> void:
         part.bounces+=1
         if part.bounces==1 and part.slot in [0,2,3,4,5,6]:
             landing(part)
-        if part.bounces<3 and part.v.y>100:
+        if not part.reduced and part.bounces<3 and part.v.y>100:
             if part.style==5 and part.bounces==1:
                 part.v*=Vector2(.42,-.66)
             elif part.style==3: part.v*=Vector2(.82,-.13)
@@ -288,7 +307,7 @@ static func draw_layer(canvas:Node2D,marks:Array,parts:Array,clock:float=INF) ->
             if part.heavy:
                 canvas.draw_texture_rect_region(DETAILS,Rect2(-12,-15,24,24),Rect2(256,0,32,32))
             # Recoil on the way down and curl back in as the torso settles.
-            var active:bool=not part.rest and is_finite(clock)
+            var active:bool=not part.reduced and not part.rest and is_finite(clock)
             var frame:int=(int(clock*16)+part.style)%6 if active else part.style
             var extent:=clampf(26.0+absf(part.v.y)*.025-3*part.bounces,16,38)
             canvas.draw_texture_rect_region(DETAILS,Rect2(-14,2,28,extent),Rect2(frame*32,0,32,32))

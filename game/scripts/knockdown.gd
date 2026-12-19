@@ -15,24 +15,32 @@ var origin:Vector2
 var landing:Vector2
 var pivot:float
 var arc:float
+var relic:bool
 var age:=0.0
 var still:bool
 var center:Vector2
 var rotation:float
 
-func _init(event:Array,scale_factor:float,reduced:bool) -> void:
+func _init(event:Array,scale_factor:float,reduced:bool,is_relic:=false) -> void:
     profile=event[4]
     facing=event[5]
     direction=event[6]
     size=scale_factor
     still=reduced
+    relic=is_relic
     pivot=(48.0 if profile<25 else 46.0)*size
     var margin:=ceilf(66.0*size)
     var x:float=event[1]
     origin=Vector2(clampf(x,margin,960-margin),GROUND-maxf(0.0,event[8])-pivot)
-    var drift:=0.0 if reduced else (10.0 if event[7]=="slam" else 32.0)
+    var drift:=32.0
+    arc=22
+    match event[7]:
+        "low": drift=56; arc=9
+        "lift": drift=23; arc=53
+        "slam": drift=10; arc=6
+        "burst": drift=49; arc=39
+    if reduced: drift=0
     landing=Vector2(clampf(x+direction*drift,margin,960-margin),GROUND-(37.0 if size>=1.18 else 29.0)*size)
-    arc=42 if event[7]=="lift" else (8 if event[7]=="slam" else 22)
     advance(0.0,reduced)
 
 func advance(dt:float,reduced:bool) -> void:
@@ -52,10 +60,17 @@ func paint(h) -> void:
     var base:=center+Vector2(0,pivot).rotated(rotation)
     var rest:=smoothstep(SETTLE_TIME,DURATION,age)
     h.shadow_at(center.x,lerpf(20.0,43.0,absf(sin(rotation)))*size)
-    h.patrol_actor(profile,0,base,facing,size,0,Color.WHITE.lerp(Color("#a7bcc1"),rest),rotation)
+    var frame:=int(40*minf(age/LAND_TIME,1.0))%20 if relic and not still else 0
+    h.patrol_actor(profile,frame,base,facing,size,0,Color.WHITE.lerp(Color("#a7bcc1"),rest),rotation)
     if age<LAND_TIME or age>=DURATION or still or h.reduced: return
     var t:=(age-LAND_TIME)/(DURATION-LAND_TIME)
     var top:=center-Vector2(0,41*size)
+    if age<SETTLE_TIME and h.effects==2:
+        # A short, low dust ring marks contact without hiding the landing.
+        var k:=(age-LAND_TIME)/(SETTLE_TIME-LAND_TIME)
+        h.draw_set_transform(Vector2(center.x,GROUND+2),0,Vector2(1,.18))
+        h.draw_arc(Vector2.ZERO,(20+42*k)*size,0,TAU,28,Color(GOLD if relic else Color("#ffe6b4"),1-k),3.0)
+        h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
     # Small gold stars separate a knockout from an active or retreating unit.
     for i in (3 if h.effects==2 else 1):
         var a:=i*TAU/3+t*4.0

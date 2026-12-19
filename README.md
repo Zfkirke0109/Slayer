@@ -1,4 +1,4 @@
-# Boy Scout Slayer · 2.1.3
+# Boy Scout Slayer · 2.1.4
 
 Play a black-armored knight in an original side-view arcade brawler. The game features fictional scout patrols, cartoon blood, dismemberment and profanity. The armory and adult command post include two adult novelty collectibles. The opening uses the same illustrated characters as the game. At 7.02 seconds the camera cuts from the campfire to the knight drawing a sword. Choose **Skip opening** or **Replay opening** at camp.
 
@@ -115,7 +115,7 @@ Starting on round 5, some regular opponents gain extra vitality and an equipment
 
 The Briar Chainsaw costs 15,750 coins on armory page three. The twelve Keep items unlock free after stages 2, 5, 7, 10, 12, 15, 17, 20, 22, 25, 27 and 30, in page order. Try locked items on the brass gong. The mower still costs 7,500 coins and its attack interval is now 0.15 seconds.
 
-**Pause → FX** cycles Full, Off and Low. Scouts fall at the point of impact and settle on the ground. Their poses remain visible for the encounter, with older poses replaced in crowded spots. Adult profiles retain their existing effects. The Dreidel stays intact as it exits. The clock challenge uses no combat effects. **Motion Low** skips the tumble and reduces ambient movement and flashes.
+**Pause → FX** cycles Full, Off and Low. Full and Low both show all eight layers for adult enemies. Low uses fewer particles and omits secondary trails. Scouts remain intact when they land. The Dreidel spins and tips onto its side. Off shows a stationary pose without impact effects. The clock challenge uses no combat effects. **Motion Low** skips tumbling and reduces movement and flashes.
 
 Clearing a Keep stage awards its item immediately, including the corresponding stage in the main campaign. A checkpoint advances when every preceding stage is complete. An older save with a recorded out-of-order win receives any missing item on load.
 
@@ -188,11 +188,13 @@ Patrols enter in pairs from opposite sides. The winged cap marks a sprinting Tra
 
 ### What stays on the battlefield
 
-Low hits, sweeps, rising strikes, slams and bursts have different impact animations. Each scout has eight independently moving layers. Drops follow the moving pieces, which kick up a second splash and leave streaks in the direction of travel. The scene keeps the settled pieces and blood marks when you leave for the armory and when you revisit that map in the same run. Starting a new run or leaving the game resets the arena surfaces.
+Low hits, sweeps, rising strikes, slams and bursts have different impact animations. A final hit before a boss or command post gets the same time to land as the final hit of a round. The game keeps up to 16 intact poses in the current encounter. A new landing can replace an older pose in the same spot. Changing FX clears existing effects and poses.
 
 The original campaign draws settled artwork to a 960 × 112 strip for each visited arena. Later visits add to the same strip. The nine patrol arenas keep their strips. Command posts and castle duels use a separate temporary surface. Expansion stages clear their marks at the next stage. The game releases motion data once everything lands.
 
-Full FX combines skids, split sprays and high rebounds with animated entrails, exposed ribs and bone tips. Landing variants can leave two small brown drops, yellow streaks, both, or just blood. Busy fights reduce secondary particles while retaining all eight layers. A group reward updates the wallet immediately and writes to storage within about 0.22 seconds of active play. Pausing, switching equipment, finishing a round and leaving camp flush pending changes. Force-killing the app before a flush can lose that last fraction of a second.
+For adult enemies, Full FX combines skids, split sprays and high rebounds with animated entrails, exposed ribs and bone tips. Landing variants can leave two small brown drops, yellow streaks, both, or just blood. In busy fights, new impacts replace older particles and small marks. Starting a new run resets the arena surfaces.
+
+A group reward updates the wallet immediately and writes to storage within about 0.22 seconds of active play. Pausing, switching equipment, finishing a round and leaving camp flush pending changes. Force-killing the app before a flush can lose that last fraction of a second.
 
 ## Play on Android
 
@@ -270,7 +272,7 @@ Use Godot **4.7.2 stable**, JDK 17, Android SDK Platform 36, Android SDK Build T
 
 For a release artifact, run `./tools/build.sh release` and sign the unsigned APK with your own Android signing key. Android requires the same certificate for an in-place update. Keep your signing key private. A locally signed development build may require uninstalling a differently signed copy first, which clears its scores.
 
-Version 2.1.3 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
+Version 2.1.4 keeps the Android application ID `dev.zfkirke.slayer` so it can coexist with builds of `dev.timberwake.nightwatch`. Saves belong to each installation.
 
 The native launcher plays the bundled MP4. It stores only the selected graphics preference and starts a private Godot activity in a separate process. The Godot project contains the combat simulation, touch input, presentation, original sprite atlas and sounds. Open `game/project.godot` in Godot to edit or play the arena directly. The Android opener and graphics picker are native Android screens.
 
@@ -309,7 +311,7 @@ The endless suite advances continuously through three complete rotations and two
 
 The balance suite checks 500 rounds of supply choices, every weapon against a round 101 enemy, recovery from stun, all castle duels, the Scribe, guide coverage and group reactions. The group benchmark reports medians across 17 scripted six-enemy bursts. It times event dispatch and 90 effects updates separately. GPU rendering, deferred saves and phone frame times are outside those measurements.
 
-The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits and 64 distinct maps. The journal rendering suite measures labels and opens every portrait in both poses. The knockout tests cover 120 Scout profiles at all three effects settings, reduced motion, screen edges, repeated hits, encounter transitions and a seven-atlas cache. The save tests cover short writes, read-back mismatches, failed renames, stale copies, legacy settings and out-of-order progress.
+The story suite checks all 64 stages, 39 specials in three phases, 15 ranged patterns and 250 combat profiles. The art audit checks 4,928 animation cells, 252 distinct portraits, 64 distinct maps, 1,032 adult defeat layers and nine detail sprites. The journal rendering suite measures labels and opens every portrait in both poses. Defeat tests cover 129 adults and 120 Scouts at all three FX settings, the Dreidel, the timed challenge, reduced motion, screen edges, group hits, room transitions and a seven-atlas cache. The save tests cover short writes, read-back mismatches, failed renames, stale copies, legacy settings and out-of-order progress.
 
 The Havoc suite checks all six side routes, map and gear eligibility, unlocks, saves and timed objectives. The rendering tests use scripted encounters. Desktop checks use Vulkan and OpenGL ES through ANGLE on Mesa llvmpipe. Device performance, suspend behavior and haptics need physical Android testing.
 

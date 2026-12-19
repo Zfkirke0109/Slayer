@@ -7,6 +7,7 @@ const Captains=preload("res://scripts/captains.gd")
 const Trip=preload("res://scripts/expedition.gd")
 const Endless=Trip.Endless
 const Gear=preload("res://scripts/foe_gear.gd")
+const FINISH_HOLD:=1.52
 var trip=Trip.new()
 var bolts:Array=[]
 var footing:=0.0
@@ -518,7 +519,7 @@ func deal_hit(foe:Dictionary,amount:int,motion:String="sweep") -> void:
     var direction:int=1 if foe.x>x else (-1 if foe.x<x else facing)
     # Let the last reaction land before the command post or face-off clears the scene.
     if queue_index<wave.size() and (wave[queue_index]==3 or (boss_profile in Captains.LEADERS and queue_index==wave.size()-3)):
-        spawn_in=maxf(spawn_in,.81)
+        spawn_in=maxf(spawn_in,FINISH_HOLD)
     events.append(["down",foe.x,foe.h+58,reward,foe.profile,foe.face,direction,motion,foe.h,bag.equipped,combo])
 
 func advance_specials(dt:float) -> void:
@@ -759,7 +760,7 @@ func step(dt:float, move:float) -> void:
         motor=0
         shots.clear()
         score+=100+hp*12
-        finish_delay=1.52
+        finish_delay=FINISH_HOLD
         slash=0
         dash=0
         eggs.clear()
