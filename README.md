@@ -315,12 +315,13 @@ The Havoc suite checks all six side routes, map and gear eligibility, unlocks, s
 
 ## Art and audio
 
-The checked-in runtime artwork is the source for the high-resolution atlases. The 2.1.1 runtime was recovered from the signed distribution. Its original development-only art generators were unavailable. The older sprite tools now write to `build/legacy-preview` so running them cannot overwrite the newer characters. Edit `tools/havoc/forest.json` for the added profiles, levels and equipment. The catalog merges them by stable ID.
+The checked-in runtime artwork is the source for the high-resolution atlases. The 2.1.1 runtime was recovered from the signed distribution. Its original development-only art generators were unavailable. The older sprite tools now write to `build/legacy-preview` so running them cannot overwrite the newer characters. Edit `tools/havoc/forest.json` for the added profiles, levels and equipment. The generator assigns each ID to its release slot before applying stats or selecting artwork. When adding content, append new IDs to the matching release list in `tools/havoc/catalog.py` and update the corresponding artwork and counts. The catalog test rebuilds in a temporary directory with reordered inputs and compares every row to the checked-in game data.
 
 The opening uses Python, NumPy, SciPy, Pillow, librsvg, Cairo, DejaVu fonts and FFmpeg with libx264. The commands below rebuild the data and the campfire movie while preserving its AAC track. The test decodes the movie, checks presentation timestamps, compares the cover and selected frames, then checks the fire ring against all eight silhouettes in all 351 camp frames.
 
 ```sh
 python3 tools/havoc/catalog.py
+python3 tests/test_catalog.py
 mkdir -p /tmp/slayer-film
 python3 tools/opening/film.py /tmp/slayer-film --film-only --audio android/app/src/main/res/raw/scout_opening.mp4
 python3 tests/opening.py
